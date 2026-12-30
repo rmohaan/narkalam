@@ -7,10 +7,13 @@ for (const width of [1440, 1024, 820, 768, 390, 320]) {
     await page.goto("/");
     await expect(page.locator("article").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    const brand = page.locator("header .brand");
+    await expect(brand).toHaveText("Narkalam");
+    await expect(page).toHaveTitle("Narkalam · Tamil Panchangam 2027");
     const verse = page.locator("header blockquote");
     await expect(verse).toContainText("பருவத்தோ டொட்ட ஒழுகல் திருவினைத்");
     await expect(verse).toContainText("தீராமை ஆர்க்குங் கயிறு");
-    await expect(verse.locator("cite")).toHaveText("— Valluvam 482");
+    await expect(verse.locator("cite")).toHaveText("— வள்ளுவம் 482");
     await page.screenshot({ path: info.outputPath("layout.png") });
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -29,8 +32,20 @@ for (const width of [1440, 1024, 820, 768, 390, 320]) {
     await expect(page.locator(".resHead p")).toContainText("15 Jan");
     await page.getByText("தமிழ்", { exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "ta");
+    await expect(brand).toHaveText("நற்காலம்");
+    await expect(page).toHaveTitle("நற்காலம் · தமிழ் பஞ்சாங்கம் 2027");
+    await expect(verse.locator("cite")).toHaveText("— வள்ளுவம் 482");
+    await page.evaluate(() => document.fonts.ready);
     expect(await overflow()).toBeFalsy();
     await page.screenshot({ path: info.outputPath("tamil.png") });
+    if (width === 390) {
+      await page.reload();
+      await expect(page).toHaveTitle("நற்காலம் · தமிழ் பஞ்சாங்கம் 2027");
+      await expect(brand).toHaveText("நற்காலம்");
+      await page.getByRole("button", { name: "English" }).click();
+      await expect(page).toHaveTitle("Narkalam · Tamil Panchangam 2027");
+      await expect(brand).toHaveText("Narkalam");
+    }
     expect(issues).toEqual([]);
   });
 }

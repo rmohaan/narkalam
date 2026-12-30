@@ -15,5 +15,5 @@ cd backend
     if curl -fsS "${url}api/config" >/dev/null 2>&1; then open "$url"; exit; fi
     sleep 1
   done ) &
-echo "Muhurtham runs at $url — press Control-C to stop."
+echo "Narkalam runs at $url — press Control-C to stop."
 exec java -jar target/planner-1.0.0.jar

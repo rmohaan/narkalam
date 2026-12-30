@@ -1,4 +1,9 @@
-# Muhurtham · Tamil Panchangam 2027
+# Narkalam (நற்காலம்) · Tamil Panchangam 2027
+
+**நற்காலம்** — 2027 ஆம் ஆண்டில் உங்கள் சுப நிகழ்வுகளுக்கான நல்ல நேரத்தைத் தமிழிலும் ஆங்கிலத்திலும் தேடிச் சேமிக்கலாம்.
+
+> பருவத்தோ டொட்ட ஒழுகல் திருவினைத்<br>
+> தீராமை ஆர்க்குங் கயிறு — வள்ளுவம் 482
 
 ## Build from GitHub
 
@@ -6,7 +11,7 @@ Use Java 21+, Maven, Node 22.13+ or 24 and npm. Run `./build.sh` once after clon
 
 ## Open the app
 
-On macOS, double-click **Start Muhurtham.command** in the extracted folder. Java 21 or newer is required. This starts a local server and opens [the planner](http://127.0.0.1:8097/). Press Control-C in the launcher terminal to stop it. If it is already running, the launcher opens the existing instance.
+On macOS, double-click **Start Narkalam.command** in the extracted folder. Java 21 or newer is required. This starts a local server and opens [the planner](http://127.0.0.1:8097/). Press Control-C in the launcher terminal to stop it. If it is already running, the launcher opens the existing instance.
 
 For manual startup, open a terminal in the project directory and run the following commands.
 
@@ -23,7 +28,7 @@ Keep the writable data directory next to backend. The packaged Next.js export, l
 2. Choose the event location. For other cities enter latitude, longitude and the IANA time zone. Use negative longitudes west of Greenwich. Confirm that coordinates and time zone agree.
 3. Choose an occasion or leave it open. Include suggested filters makes the listed recommendations mandatory. Select Find times. Tap the method under the result count to switch calendars.
 4. Select Filters on small screens. Expand Panchangam for individual inclusion, exclusion and preference controls. A gold star marks a suggestion. Prefer ranks dates by accumulated matching minutes, with one contribution per preference. Longer matches can outrank shorter ones. Longest first overrides this ranking. Disable Subha Muhurtham to use only your explicit filters.
-5. Open a date and expand a time window to inspect the contributing values and transitions. Day cards summarize the first window. Bookmark a date to keep a snapshot in that browser. The language control switches between English and Tamil.
+5. Open a date and expand a time window to inspect the contributing values and transitions. Day cards summarize the first window. Bookmark a date to keep a snapshot in that browser. Choose தமிழ் to see நற்காலம் in the header and browser tab. Choose English to switch back to Narkalam. Your browser remembers the selection.
 
 **Privacy and access.** Only the local machine can access the server by default. The layout adapts to mobile and tablet browsers. To test on a separate device on a trusted private network, stop the default server and double-click **Start Wi-Fi.command**. It prints the address to open on your phone and iPad and retains localhost access on the Mac. Keep the Mac awake. Press Control-C to stop both listeners. If the Mac changes address, restart the Wi-Fi launcher. For a manual launch, add `--muhurtham.wifi=<private-IPv4-address>` to the JAR command. This exposes an unauthenticated HTTP server to that network. Avoid public networks and port forwarding. For a shared deployment add access controls, TLS, storage limits and request limits first.
 

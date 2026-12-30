@@ -1,4 +1,4 @@
-# Moving a v1 snapshot to PostgreSQL
+# Narkalam (நற்காலம்) · Moving a v1 snapshot to PostgreSQL
 
 The application runs without PostgreSQL. The scripts target PostgreSQL 15+ and psql. Run them against a new, backed-up target database with permission to create the muhurtham schema. Keep the source file and its checksum with the deployment record.
 

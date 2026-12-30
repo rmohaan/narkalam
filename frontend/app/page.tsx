@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
+import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
   type Filters,
@@ -628,16 +629,17 @@ export default function Page() {
   };
   return (
     <>
+      <title>{ta ? branding.ta.title : branding.en.title}</title>
       <header>
         <div className="wrap nav">
           <div className="brand">
             <Mark />
-            Muhurtham
+            {ta ? branding.ta.name : branding.en.name}
           </div>
           <blockquote className="kural" lang="ta">
             <div>
               <span>பருவத்தோ டொட்ட ஒழுகல் திருவினைத்</span>
-              <span>தீராமை ஆர்க்குங் கயிறு <cite lang="en">— Valluvam 482</cite></span>
+              <span>தீராமை ஆர்க்குங் கயிறு <cite>— வள்ளுவம் 482</cite></span>
             </div>
           </blockquote>
           <div className="tools">

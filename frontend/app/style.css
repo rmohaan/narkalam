@@ -1277,7 +1277,7 @@ header .nav {
 .kural::after {transform: rotate(180deg)}
 .kural span { display: block; }
 .kural cite {
-  font: 550 .825rem/1.6 "DM Sans Variable", sans-serif;
+  font: 600 .825rem/1.6 "Noto Sans Tamil", sans-serif;
   color: #926022;
   white-space: nowrap;
 }
@@ -1290,3 +1290,10 @@ header .nav {
   .kural::before,.kural::after { display:none; }
   .kural cite {font-size: .77rem;}
 }
+
+.brand:lang(ta) {
+  font: 600 clamp(1.12rem, 3.1vw, 1.62rem)/1.45 "Noto Sans Tamil", sans-serif;
+  letter-spacing: normal;
+  padding-top: 0;
+}
+.brand:lang(ta) svg { margin-top: 0; }
