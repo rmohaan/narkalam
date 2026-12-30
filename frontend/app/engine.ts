@@ -165,6 +165,22 @@ export function values(
           ),
   };
 }
+export function personalValues(s: number[], f: Filters) {
+  const moon = Math.floor(((s[2] - 1) * 4 + s[12] - 1) / 9) + 1;
+  const house = f.rasi ? ((moon - f.rasi + 12) % 12) + 1 : null;
+  function tara(birth: number) {
+    if (!birth) return null;
+    const position = ((s[2] - birth + 27) % 9) + 1;
+    return { position, good: [2, 4, 6, 8, 9].includes(position) };
+  }
+  return {
+    moon,
+    house,
+    tara: tara(f.birth),
+    partner: tara(f.second),
+    chandra: house === null ? null : [1, 3, 6, 7, 10, 11].includes(house),
+  };
+}
 export type Trace = {
   start: number;
   end: number;
@@ -188,8 +204,6 @@ export function matches(
   const left = mins(f.from),
     right = mins(f.to);
   const selected = Object.entries(f.selected).filter(([, a]) => a.length);
-  const tara = (birth: number, star: number) =>
-    [0, 2, 4, 6, 8].includes((((star - birth + 27) % 27) + 1) % 9);
   function why(s: number[], weekday: number, day: Day, failed?: string[]) {
     const v = values(s, f, r);
     let first = "";
@@ -238,13 +252,11 @@ export function matches(
       if (!recommended.yoga.includes(v.yoga)) fail("yoga");
       if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom)) fail("kar");
     }
-    const moonSign = Math.floor(((v.star - 1) * 4 + s[12] - 1) / 9) + 1;
-    const house = ((moonSign - f.rasi + 12) % 12) + 1;
-    if (f.rasi && f.ashtama && house === 8) fail("chandra", "ashtama");
-    if (f.rasi && f.chandra && ![1, 3, 6, 7, 10, 11].includes(house))
-      fail("chandra");
-    if (f.personal && !tara(f.birth, v.star)) fail("personal");
-    if (f.personal && f.second && !tara(f.second, v.star))
+    const personal = personalValues(s, f);
+    if (f.ashtama && personal.house === 8) fail("chandra", "ashtama");
+    if (f.chandra && personal.chandra === false) fail("chandra");
+    if (f.personal && !personal.tara?.good) fail("personal");
+    if (f.personal && f.second && !personal.partner?.good)
       fail("personal", "second");
     if (
       checks.has("quarter") &&

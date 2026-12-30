@@ -46,6 +46,7 @@ import {
   birdFor,
   matches,
   suggestions,
+  personalValues,
   values,
 } from "./engine";
 
@@ -602,6 +603,149 @@ export default function Page() {
           <ChevronRight size={15} />
         </button>
       </div>
+    );
+  }
+  function windowDetails(row: Match, w: WindowTime) {
+    const settings = row.settings;
+    const bird = birdFor(settings);
+    const yes = t("Yes", "ஆம்"),
+      no = t("No", "இல்லை");
+    const rating = (good: boolean) =>
+      good ? t("Favourable", "சாதகம்") : t("Unfavourable", "சாதகமில்லை");
+    const needRasi = t("Enter birth Rasi", "ஜென்ம ராசியை உள்ளிடவும்");
+    const taraNames = t(
+      "Janma|Sampat|Vipat|Kshema|Pratyak|Sadhana|Naidhana|Mitra|Parama Mitra",
+      "ஜென்மம்|சம்பத்து|விபத்து|க்ஷேமம்|பிரத்யக்|சாதனம்|நைதனம்|மித்ரம்|பரம மித்ரம்",
+    ).split("|");
+    function taraText(result: ReturnType<typeof personalValues>["tara"]) {
+      return result
+        ? taraNames[result.position - 1] +
+            " (" +
+            result.position +
+            ") · " +
+            rating(result.good)
+        : t("Enter birth Nakshatra", "ஜென்ம நட்சத்திரத்தை உள்ளிடவும்");
+    }
+    // Only include states overlapping the whole-minute interval printed in the summary.
+    const start = Math.ceil(w.start / 60) * 60,
+      end = Math.floor(w.end / 60) * 60;
+    const spans = w.parts
+      .filter((s) => s[1] > start && s[0] < end)
+      .map((s) => ({
+        s,
+        v: values(s, settings, r),
+        p: personalValues(s, settings),
+      }));
+    function line(
+      label: string,
+      read: (part: (typeof spans)[number]) => string,
+    ) {
+      const changes: string[] = [];
+      let last: string | undefined;
+      for (const part of spans) {
+        const value = read(part);
+        if (value === last) continue;
+        const time = part.s[0];
+        const at =
+          last === undefined
+            ? ""
+            : new Date(time * 1000).toLocaleTimeString("en-US", {
+                timeZone: row.zone,
+                hour: "numeric",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: true,
+              }) + " · ";
+        changes.push(at + value);
+        last = value;
+      }
+      return (
+        <div key={label} className="line criterion">
+          <span>{label}</span>
+          <b>{changes.join(" → ")}</b>
+        </div>
+      );
+    }
+    return (
+      <>
+        <h4>{t("Personal checks", "தனிப்பட்ட பலன்கள்")}</h4>
+        {bird < 0 && (
+          <p>
+            {t(
+              "Showing all five birds. Choose your birth bird in Pancha Pakshi or enter your birth Nakshatra and Paksha in Personal details.",
+              "ஐந்து பட்சிகளும் காட்டப்பட்டுள்ளன. பஞ்சபட்சியில் உங்கள் பட்சியைத் தேர்ந்தெடுக்கவும் அல்லது தனிப்பட்ட விவரத்தில் ஜென்ம நட்சத்திரத்தையும் பிறையையும் உள்ளிடவும்.",
+            )}
+          </p>
+        )}
+        {(bird < 0 ? [0, 1, 2, 3, 4] : [bird]).map((i) =>
+          line(labels.pak + " · " + n.bird[i], ({ s, v }) =>
+            option(
+              "pak",
+              bird < 0 ? values(s, { ...settings, bird: i }, r).pak : v.pak,
+            ),
+          ),
+        )}
+        {line(labels.personal, ({ p }) => taraText(p.tara))}
+        {!!settings.second &&
+          line(t("Partner’s Tara Balam", "துணையின் தாராபலம்"), ({ p }) =>
+            taraText(p.partner),
+          )}
+        {line(t("Moon Rasi", "சந்திர ராசி"), ({ p }) => option("rasi", p.moon))}
+        {line(labels.chandra, ({ p }) =>
+          p.chandra === null
+            ? needRasi
+            : t("House ", "இடம் ") + p.house + " · " + rating(p.chandra),
+        )}
+        {line(t("Chandrashtamam", "சந்திராஷ்டமம்"), ({ p }) =>
+          p.house === null ? needRasi : p.house === 8 ? yes : no,
+        )}
+        <h4>{t("Panchangam", "பஞ்சாங்கம்")}</h4>
+        {line(
+          t("Civil weekday", "நாட்காட்டிக் கிழமை"),
+          () => n.day[date(row.day.date).getDay()],
+        )}
+        {line(t("Vara", "பஞ்சாங்கக் கிழமை"), ({ v }) => option("day", v.day))}
+        {line(t("Day / night", "பகல் / இரவு"), ({ s }) =>
+          s[0] < row.day.rise || s[0] >= row.day.set
+            ? t("Night", "இரவு")
+            : s[0] < Math.round((row.day.rise + row.day.set) / 2)
+              ? t("Before solar noon", "நண்பகலுக்கு முன்")
+              : t("After solar noon", "நண்பகலுக்குப் பின்"),
+        )}
+        {[
+          "rasi",
+          "star",
+          "month",
+          "phase",
+          "tithi",
+          "hora",
+          "kar",
+          "yoga",
+          "tamil",
+          "gow",
+        ].map((k) =>
+          line(labels[k], ({ s, v }) => {
+            if (k === "tithi" && v.tithi === 15)
+              return v.phase === 1
+                ? t("Full moon", "பௌர்ணமி")
+                : t("New moon", "அமாவாசை");
+            return option(k, v[k]) + (k === "star" ? " (" + s[12] + ")" : "");
+          }),
+        )}
+        {line(
+          t("Special Yogams", "சிறப்பு யோகங்கள்"),
+          ({ s }) =>
+            special({ ...row.day, spans: [s] }, r)
+              .map((x) => yogamNames[x.kind][+ta])
+              .join(", ") || t("None", "இல்லை"),
+        )}
+        <h4>
+          {t("Periods active during this time", "இந்த நேரத்தில் உள்ள தோஷ காலங்கள்")}
+        </h4>
+        {n.block.map((label, i) =>
+          line(label, ({ s }) => (s[10] & (1 << i) ? yes : no)),
+        )}
+      </>
     );
   }
   function card(row: Match) {
@@ -1800,41 +1944,7 @@ export default function Page() {
                 {Math.floor(w.end / 60) - Math.ceil(w.start / 60)}{" "}
                 {t("min", "நிமி")}
               </summary>
-              {Object.keys(labels)
-                .filter(
-                  (k) =>
-                    ![
-                      "block",
-                      "min",
-                      "personal",
-                      "chandra",
-                      "daylight",
-                    ].includes(k) &&
-                    (k !== "pak" || birdFor(detail.settings) >= 0),
-                )
-                .map((k) => {
-                  let last = -1;
-                  const parts = w.parts
-                    .map((s) => {
-                      const v = values(s, detail.settings, r)[k];
-                      const code = k === "star" ? v * 10 + s[12] : v;
-                      if (code === last) return "";
-                      const first = last === -1;
-                      last = code;
-                      return (
-                        (first ? "" : fmt(s[0], detail.zone) + " · ") +
-                        option(k, v) +
-                        (k === "star" ? " (" + s[12] + ")" : "")
-                      );
-                    })
-                    .filter(Boolean);
-                  return (
-                    <div className="line" key={k}>
-                      <span>{labels[k]}</span>
-                      <b>{parts.join(" → ")}</b>
-                    </div>
-                  );
-                })}
+              {windowDetails(detail, w)}
             </details>
           ))}
           <h3>{t("Periods to review", "தவிர்க்கும் நேரங்கள்")}</h3>

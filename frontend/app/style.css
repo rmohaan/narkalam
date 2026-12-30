@@ -1509,3 +1509,17 @@ header .nav {
   background: var(--mist);
   border-radius: 12px;
 }
+.popup details h4 {
+  margin: 1rem 0 .25rem;
+  color: #513982;
+  font-size: .94rem;
+}
+.line.criterion {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .line.criterion {grid-template-columns: 1fr; gap: 2px;}
+  .line.criterion b {text-align: left;}
+}
