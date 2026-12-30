@@ -63,9 +63,26 @@ export const goodYoga = [
 // Vehicle weekday eligibility is mandatory even for a custom, non-Subha search.
 // Keep the original reference preferences separate from the planner policy.
 export const VEHICLE = 5;
-export const ruleVersion = (event: number) => (event === VEHICLE ? 5 : 3);
+export const ruleVersion = (_event: number) => 6;
 export function checksWeekday(event: number, f: Filters) {
   return f.subha || event === VEHICLE;
+}
+// The inspector and matcher share a single list of automatic checks.
+export function automaticChecks(r: any, event: number, f: Filters) {
+  const e = r.events[event];
+  return [
+    ...(checksWeekday(event, f) ? ["civil", "vara", "hora", "gow"] : []),
+    ...(!checksWeekday(event, f) &&
+    f.selected.hora?.includes(1) &&
+    !f.omit.hora &&
+    !f.prefer?.hora
+      ? ["moonHora"]
+      : []),
+    ...(f.subha ? ["tithi", "yoga", "kar", "tamil"] : []),
+    ...(f.subha && e.beforeNoon ? ["daylight"] : []),
+    ...(f.subha && e.avoidLagna?.length ? ["avoidLagna"] : []),
+    ...(f.quarter && event === 1 ? ["quarter"] : []),
+  ];
 }
 export function suggestions(
   r: any,
@@ -90,7 +107,8 @@ export function suggestions(
           : e.day,
     month: e.month,
     tithi: e.tithi,
-    hora: e.hora,
+    hora: r.goodHora,
+    rasi: e.lagna,
     kar: f.custom
       ? [1, 2, 3, 4, 5, 6]
       : e.kar.length
@@ -98,7 +116,7 @@ export function suggestions(
         : [1, 2, 3, 4, 5, 6],
     yoga: f.custom ? goodYoga.slice(0, -1) : goodYoga,
     tamil: [1, 2],
-    gow: [0, 1, 2, 3, 4],
+    gow: r.goodGowri,
     pak: [0, 1],
     phase: [1],
   };
@@ -164,6 +182,7 @@ export function matches(
 ) {
   const recommended = suggestions(r, event, f);
   const failures: Record<string, number> = {};
+  const checks = new Set(automaticChecks(r, event, f));
   const rows: Match[] = [];
   const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
   const left = mins(f.from),
@@ -171,7 +190,7 @@ export function matches(
   const selected = Object.entries(f.selected).filter(([, a]) => a.length);
   const tara = (birth: number, star: number) =>
     [0, 2, 4, 6, 8].includes((((star - birth + 27) % 27) + 1) % 9);
-  function why(s: number[], weekday: number, failed?: string[]) {
+  function why(s: number[], weekday: number, day: Day, failed?: string[]) {
     const v = values(s, f, r);
     let first = "";
     function fail(key: string, detail = key) {
@@ -183,12 +202,32 @@ export function matches(
       for (let i = 0; i < 5; i++)
         if (s[10] & f.block & (1 << i)) fail("block", "block" + i);
     }
-    if (checksWeekday(event, f)) {
+    if (checks.has("civil")) {
       if (!recommended.day.includes(weekday)) fail("day", "civil");
       if (!recommended.day.includes(v.day)) fail("day", "vara");
     }
     // Evaluate each solar hour before merging and applying minimum duration.
-    if (event === VEHICLE && !recommended.hora.includes(v.hora)) fail("hora");
+    if (
+      checks.has("hora") &&
+      (!recommended.hora.includes(v.hora) || (v.hora === 1 && v.phase !== 1))
+    )
+      fail("hora");
+    if (checks.has("moonHora") && v.hora === 1 && v.phase === 2)
+      fail("hora", "moonHora");
+    if (checks.has("gow") && !recommended.gow.includes(v.gow)) fail("gow");
+    if (checks.has("tamil") && !recommended.tamil.includes(v.tamil))
+      fail("tamil");
+    if (
+      checks.has("avoidLagna") &&
+      (!v.rasi || r.events[event].avoidLagna.includes(v.rasi))
+    )
+      fail("rasi", "avoidLagna");
+    // The first six daytime Horai end at the local daylight midpoint.
+    if (
+      checks.has("daylight") &&
+      (s[0] < day.rise || s[0] >= Math.round((day.rise + day.set) / 2))
+    )
+      fail("daylight");
     if (f.subha) {
       if (
         recommended.tithi.length
@@ -196,7 +235,7 @@ export function matches(
           : [4, 9, 14].includes(v.tithi) || s[3] === 30
       )
         fail("tithi");
-      if (!goodYoga.includes(v.yoga)) fail("yoga");
+      if (!recommended.yoga.includes(v.yoga)) fail("yoga");
       if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom)) fail("kar");
     }
     const moonSign = Math.floor(((v.star - 1) * 4 + s[12] - 1) / 9) + 1;
@@ -208,7 +247,7 @@ export function matches(
     if (f.personal && f.second && !tara(f.second, v.star))
       fail("personal", "second");
     if (
-      f.quarter &&
+      checks.has("quarter") &&
       (([10, 19].includes(v.star) && s[12] === 1) ||
         (v.star === 27 && s[12] === 4))
     )
@@ -239,7 +278,7 @@ export function matches(
           b = Math.min(s[1], base + hi * 60);
         if (b <= a) continue;
         const failed = trace ? ([] as string[]) : undefined;
-        const reason = why(s, weekday, failed);
+        const reason = why(s, weekday, day, failed);
         if (trace && failed) trace.push({ start: a, end: b, span: s, failed });
         if (reason) {
           failures[reason] = (failures[reason] || 0) + b - a;

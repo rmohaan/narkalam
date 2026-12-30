@@ -1,5 +1,5 @@
 import {
-  VEHICLE,
+  checksWeekday,
   defaults,
   suggestions,
   type Day,
@@ -37,8 +37,15 @@ export function special(day: Day, r: any) {
 export function eventSelection(r: any, event: number, f: Filters) {
   const pref = suggestions(r, event, f);
   return Object.fromEntries(
-    ["star", "month", "hora", "yoga", "tamil", "kar"]
-      .filter((k) => pref[k].length && !(event === VEHICLE && k === "hora"))
+    ["star", "month", "hora", "gow", "yoga", "tamil", "kar"]
+      .filter(
+        (k) =>
+          pref[k].length &&
+          !(
+            (checksWeekday(event, f) && ["hora", "gow"].includes(k)) ||
+            (f.subha && ["yoga", "tamil", "kar"].includes(k))
+          ),
+      )
       .map((k) => [k, pref[k]]),
   );
 }

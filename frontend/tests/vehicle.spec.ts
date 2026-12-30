@@ -57,7 +57,11 @@ for (const method of ["drik", "vakya"])
                 !allowed.includes(new Date(row.day.date).getUTCDay()) ||
                 row.times.some((w) =>
                   w.parts.some(
-                    (s) => !allowed.includes(s[11]) || ![4, 5].includes(s[8]),
+                    (s) =>
+                      !allowed.includes(s[11]) ||
+                      ![1, 3, 4, 5].includes(s[8]) ||
+                      (s[8] === 1 && s[3] > 15) ||
+                      s[9] > 4,
                   ),
                 ),
             )
@@ -79,8 +83,16 @@ for (const method of ["drik", "vakya"])
         row.times.map((w) => [Math.ceil(w.start / 60), Math.floor(w.end / 60)]),
       ).toEqual([
         [
-          Date.parse("2027-02-18T16:16:00+05:30") / 60000,
-          Date.parse("2027-02-18T17:13:00+05:30") / 60000,
+          Date.parse(
+            method === "drik"
+              ? "2027-02-18T11:44:00+05:30"
+              : "2027-02-18T11:14:00+05:30",
+          ) / 60000,
+          Date.parse("2027-02-18T12:22:00+05:30") / 60000,
+        ],
+        [
+          Date.parse("2027-02-18T16:45:00+05:30") / 60000,
+          Date.parse("2027-02-18T18:00:00+05:30") / 60000,
         ],
       ]);
       for (const id of [0, 2, 6])
@@ -100,7 +112,7 @@ for (const method of ["drik", "vakya"])
       expect(
         matches(
           pair,
-          { ...defaults, method, min: 28, selected: { hora: [4] } },
+          { ...defaults, method, min: 28, selected: { hora: [1] } },
           rules,
           VEHICLE,
           zone,
@@ -150,7 +162,7 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.locator(".more").click();
   await expect(page.locator(".tile b")).toHaveText(
-    "03 04 05 10 11 12 17 18 19 24 26".split(" "),
+    "03 04 05 08 10 11 12 15 17 18 19 24 25 26".split(" "),
   );
   await page.locator(".whyDate").first().click();
   for (const dd of ["06", "07", "09"]) {
@@ -159,15 +171,16 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   }
   await page.keyboard.press("Escape");
   await toggle.click();
-  await expect(page.locator(".tile b")).toHaveText(
-    "03 11 12 18 19 26".split(" "),
-  );
+  await expect(page.locator(".tile b")).toHaveText("03 11 18 25".split(" "));
   const card = page
     .locator(".dayCard")
     .filter({ has: page.locator(".tile b", { hasText: "18" }) });
-  await expect(card.locator(".timeRow")).toContainText("4:16 PM – 5:13 PM");
+  await expect(card.locator(".timeRow")).toContainText("4:45 PM – 6:00 PM");
   await card.locator(".timeRow").click();
   const dialog = page.getByRole("dialog");
   await dialog.locator("summary").first().click();
-  await expect(dialog.locator("details[open]")).toContainText("சுக்கிரன்");
+  await expect(dialog.locator("details[open]")).toContainText("சந்திரன்");
+  await dialog.locator("summary").nth(1).click();
+  await expect(dialog.locator("details").nth(1)).toContainText("சுக்கிரன்");
+  await expect(dialog.locator("details").nth(1)).toContainText("புதன்");
 });

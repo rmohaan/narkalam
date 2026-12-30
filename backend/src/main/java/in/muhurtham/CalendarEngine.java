@@ -155,7 +155,8 @@ final class CalendarEngine {
   }
 
   static int slot(long t, long a, long b, int parts) {
-    return (int) (((t - a + .5) * parts) / (b - a));
+    // Match point() exactly, including an astronomical cut at a half-second tie.
+    return (int) (((2 * (t - a) + 1) * parts - 1) / (2 * (b - a)));
   }
 
   boolean has(String key, int w, int val) {
@@ -177,6 +178,12 @@ final class CalendarEngine {
     );
     double ayan = 23.857092 + (0.013968 * days) / 365.25;
     return (int) floor(((lambda - ayan + 360) % 360) / 30) + 1;
+  }
+
+  // Printed starts: 06:00, 08:25, 10:49, 13:13, 15:37. Repeat after 18:00.
+  static int pakshiSlot(int minute) {
+    int elapsed = (minute + 1080) % 1440;
+    return elapsed / 720 * 5 + max(0, elapsed % 720 - 1) / 144;
   }
 
   Day day(LocalDate d) {
@@ -216,7 +223,7 @@ final class CalendarEngine {
     for (int i = -5; i <= 11; i++) {
       long wall = d
         .atTime(6, 0)
-        .plusMinutes(144L * i)
+        .plusMinutes(144L * i + (i % 5 == 0 ? 0 : 1))
         .atZone(zone)
         .toEpochSecond();
       if (wall > rise && wall < next) cuts.add(wall);
@@ -259,7 +266,7 @@ final class CalendarEngine {
       var time = Instant.ofEpochSecond(t).atZone(zone);
       int min = time.getHour() * 60 + time.getMinute();
       int pak =
-        ((min + 1080) % 1440) / 144 +
+        pakshiSlot(min) +
         10 * ((time.getDayOfWeek().getValue() + (min < 360 ? 6 : 0)) % 7);
       spans.add(new long[] {
         a,

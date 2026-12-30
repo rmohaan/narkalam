@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "v1.5",
+  "engine": "v1.6",
   "rules": {
     "sources": {
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
@@ -16,13 +16,13 @@
       "C": "https://www.kaalapanchang.com/shubh-muhurat/vehicle-purchase",
       "L": "https://lunarveda.com/muhurta/vehicle-purchase",
       "E": "https://www.drikpanchang.com/shubh-dates/sanskara/karnavedha/karnavedha-dates-with-muhurat.html",
-      "A": "https://navapanchangam.com/ta/learn/muhurtha_rules/amrita-siddha-marana-yogas",
+      "A": "https://www.prokerala.com/astrology/tamil-panchangam/",
       "O": "https://www.drikpanchang.com/muhurat/hora.html",
       "P": "https://www.drikpanchang.com/tamil/tamil-month-panchangam.html?geoname-id=1264527",
       "F": "https://www.drikpanchang.com/tamil/tamil-gowri-panchangam.html?geoname-id=1264527",
       "X": "https://www.drikpanchang.com/tamil/info/thiruganita-versus-vakyam-panchangam.html?lang=en",
       "J": "https://www.prokerala.com/astrology/tamil-panchangam/2027-january-15.html",
-      "gowri": "https://panchang.org/gowri-panchangam/",
+      "gowri": "https://www.drikpanchang.com/tamil/tamil-gowri-panchangam.html?geoname-id=1264527",
       "varjyam": "https://www.drikpanchang.com/tutorials/panchang-utilities/nakshatra-thyajyam.html",
       "pakshi": "Nithra · Panja Patchi pp. 24–28, 37–41",
       "land": "https://rteks.io/muhurta.pdf#page=34",
@@ -35,7 +35,10 @@
       "sarvartha": "https://www.prokerala.com/astrology/sarvartha-siddhi-yoga.html",
       "amrita": "https://panchangtime.com/yoga/amrit-siddhi-yoga",
       "ravi": "https://panchangtime.com/yoga/ravi-yoga/2026/10",
-      "vehicleHora": "https://kaalavedicastro.com/timing/best-time-to-buy-car"
+      "vehicleHora": "https://kaalavedicastro.com/timing/best-time-to-buy-car",
+      "horaTamil": "https://www.maalaimalar.com/devotional/worship/rasi-oorai-subha-oraikal-636468",
+      "mercury": "https://livehoroscope.com/muhurat/vehicle-purchase-muhurat",
+      "bala": "https://jyotish.vip/tarabalam-chandrabalam/"
     },
     "gow": [
       [
@@ -43,144 +46,144 @@
         0,
         5,
         3,
-        2,
+        1,
         4,
+        6
+      ],
+      [
+        0,
+        7,
+        3,
+        1,
+        4,
+        6,
+        2
+      ],
+      [
+        5,
+        5,
+        1,
+        4,
+        6,
+        2,
         7
       ],
       [
-        0,
-        7,
-        0,
-        1,
-        0,
-        1,
-        1
-      ],
-      [
-        5,
-        2,
-        6,
-        4,
-        5,
-        2,
-        4
-      ],
-      [
         3,
-        1,
+        3,
+        4,
+        6,
         2,
         7,
-        3,
-        6,
-        5
-      ],
-      [
-        1,
-        4,
-        1,
-        2,
-        1,
-        3,
         0
       ],
       [
+        1,
+        1,
         6,
-        6,
-        3,
+        7,
         0,
+        0,
+        5
+      ],
+      [
         4,
+        4,
+        2,
+        2,
+        7,
+        5,
+        3
+      ],
+      [
+        6,
+        6,
+        7,
         0,
+        5,
+        3,
+        1
+      ],
+      [
+        7,
+        2,
+        0,
+        5,
+        3,
+        1,
+        4
+      ],
+      [
+        1,
+        4,
+        6,
+        2,
+        0,
+        5,
         3
       ],
       [
         4,
-        3,
-        7,
-        5,
         6,
-        5,
-        6
-      ],
-      [
-        7,
-        5,
-        4,
-        6,
-        7,
-        7,
-        2
-      ],
-      [
-        1,
-        3,
-        4,
         2,
         0,
-        4,
-        3
-      ],
-      [
-        0,
-        1,
-        1,
+        7,
         3,
-        4,
-        1,
         1
       ],
       [
         6,
-        4,
-        3,
+        2,
+        7,
+        5,
+        5,
         1,
-        6,
-        3,
         4
       ],
       [
-        5,
-        6,
-        5,
+        7,
+        0,
+        0,
+        3,
+        3,
         4,
-        5,
-        5,
-        7
-      ],
-      [
-        2,
-        5,
-        2,
-        6,
-        2,
-        2,
         6
       ],
       [
-        3,
         2,
         7,
         5,
-        3,
-        7,
+        1,
+        1,
+        6,
         2
       ],
       [
-        7,
         0,
-        0,
-        0,
+        5,
+        3,
+        4,
+        4,
+        2,
+        7
+      ],
+      [
+        5,
+        3,
         1,
-        0,
+        6,
+        6,
+        7,
         0
       ],
       [
+        3,
+        1,
         4,
         7,
-        6,
-        7,
-        7,
-        6,
-        5
+        2,
+        0,
+        6
       ]
     ],
     "am": [
@@ -189,78 +192,114 @@
         13,
         19,
         21,
+        23,
+        26
+      ],
+      [
+        3,
+        16,
+        17,
         22,
-        26,
+        24,
+        27
+      ],
+      [
+        1,
+        4,
+        7,
+        20,
+        21,
+        26
+      ],
+      [
+        3,
+        5,
+        8,
+        11,
+        23,
+        24
+      ],
+      [
+        1,
+        7,
+        9,
+        12,
+        15,
         27
       ],
       [
         4,
         5,
-        7,
-        15,
-        22
-      ],
-      [
-        4,
-        12,
-        19,
-        26
-      ],
-      [
-        3,
         11,
-        12,
-        20,
-        21,
-        25
-      ],
-      [
-        1,
-        7,
-        10,
-        15,
-        27
-      ],
-      [
-        1,
         13,
-        19,
-        27
+        16,
+        19
       ],
       [
-        3,
-        4,
-        10,
+        8,
+        9,
         15,
-        24
+        17,
+        20,
+        22
       ]
     ],
     "bad": [
       [
+        2,
+        3,
+        6,
+        9,
         10,
+        15,
         16,
         17,
         18,
-        23
-      ],
-      [
-        3,
-        10,
-        16,
-        21,
-        25
-      ],
-      [
-        6,
-        16,
+        22,
         24,
         25
       ],
       [
         1,
+        2,
+        6,
+        7,
+        10,
         13,
+        14,
         19,
+        20,
+        21,
+        25,
+        26
+      ],
+      [
+        2,
+        3,
+        5,
+        6,
+        10,
+        11,
+        14,
+        17,
+        18,
+        22,
         23,
+        24,
+        25
+      ],
+      [
+        1,
+        2,
+        6,
+        7,
+        9,
+        10,
+        14,
+        15,
+        18,
+        21,
+        26,
         27
       ],
       [
@@ -268,24 +307,43 @@
         4,
         5,
         6,
-        12,
-        24
+        10,
+        11,
+        13,
+        14,
+        18,
+        19,
+        24,
+        25
       ],
       [
-        4,
+        1,
+        2,
+        7,
         8,
         9,
         10,
+        14,
+        15,
+        17,
         18,
-        22
+        21,
+        22,
+        25
       ],
       [
-        9,
+        2,
+        5,
+        6,
+        11,
         12,
         13,
         14,
+        18,
+        19,
+        21,
         25,
-        27
+        26
       ]
     ],
     "varj": [
@@ -377,7 +435,6 @@
         "en": "Any occasion",
         "ta": "அனைத்தும்",
         "star": [],
-        "hora": [],
         "kar": [],
         "month": [],
         "tithi": [
@@ -395,7 +452,9 @@
           4,
           5
         ],
-        "source": "P"
+        "source": "P",
+        "preferredHora": [],
+        "lagna": []
       },
       {
         "id": 1,
@@ -413,9 +472,6 @@
           21,
           26,
           27
-        ],
-        "hora": [
-          5
         ],
         "kar": [
           1,
@@ -448,16 +504,22 @@
           4,
           5
         ],
-        "source": "M"
+        "source": "M",
+        "preferredHora": [
+          1,
+          5
+        ],
+        "lagna": [
+          3,
+          6,
+          7
+        ]
       },
       {
         "id": 2,
         "en": "Bride–groom visit",
         "ta": "பெண் பார்க்க",
         "star": [],
-        "hora": [
-          5
-        ],
         "kar": [
           3
         ],
@@ -476,7 +538,12 @@
           4,
           5
         ],
-        "source": "T"
+        "source": "T",
+        "preferredHora": [
+          1,
+          5
+        ],
+        "lagna": []
       },
       {
         "id": 3,
@@ -492,17 +559,17 @@
           26,
           27
         ],
-        "hora": [
-          4
-        ],
         "kar": [
           4,
           5
         ],
         "month": [
+          1,
           2,
           5,
-          8
+          7,
+          8,
+          10
         ],
         "tithi": [
           2,
@@ -518,7 +585,19 @@
           4,
           5
         ],
-        "source": "H"
+        "source": "G",
+        "preferredHora": [
+          4
+        ],
+        "lagna": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          9,
+          12
+        ]
       },
       {
         "id": 4,
@@ -534,10 +613,6 @@
           21,
           26
         ],
-        "hora": [
-          3,
-          4
-        ],
         "kar": [
           6
         ],
@@ -551,7 +626,15 @@
           5,
           6
         ],
-        "source": "S"
+        "source": "S",
+        "preferredHora": [
+          3,
+          4
+        ],
+        "lagna": [],
+        "avoidLagna": [
+          11
+        ]
       },
       {
         "id": 5,
@@ -571,24 +654,24 @@
           24,
           27
         ],
-        "hora": [
-          4,
-          5
-        ],
         "kar": [
           6
         ],
         "month": [],
         "tithi": [],
         "day": [
-          0,
           1,
           3,
           4,
-          5,
-          6
+          5
         ],
-        "source": "C"
+        "source": "C",
+        "preferredHora": [
+          3,
+          4,
+          5
+        ],
+        "lagna": []
       },
       {
         "id": 6,
@@ -610,9 +693,6 @@
           24,
           26
         ],
-        "hora": [
-          3
-        ],
         "kar": [
           6
         ],
@@ -624,7 +704,13 @@
           4,
           6
         ],
-        "source": "land"
+        "source": "land",
+        "preferredHora": [
+          3,
+          4,
+          5
+        ],
+        "lagna": []
       },
       {
         "id": 7,
@@ -640,9 +726,6 @@
           19,
           27
         ],
-        "hora": [
-          3
-        ],
         "kar": [
           4,
           6
@@ -657,7 +740,19 @@
           4,
           5
         ],
-        "source": "house"
+        "source": "house",
+        "preferredHora": [
+          3,
+          4,
+          5
+        ],
+        "lagna": [
+          2,
+          3,
+          5,
+          7,
+          8
+        ]
       },
       {
         "id": 8,
@@ -681,7 +776,6 @@
           26,
           27
         ],
-        "hora": [],
         "kar": [
           2
         ],
@@ -701,7 +795,9 @@
           4,
           5
         ],
-        "source": "child"
+        "source": "child",
+        "preferredHora": [],
+        "lagna": []
       },
       {
         "id": 9,
@@ -719,7 +815,6 @@
           23,
           27
         ],
-        "hora": [],
         "kar": [],
         "month": [
           1,
@@ -740,7 +835,17 @@
           4,
           5
         ],
-        "source": "E"
+        "source": "E",
+        "preferredHora": [
+          1
+        ],
+        "lagna": [
+          2,
+          7,
+          9,
+          12
+        ],
+        "beforeNoon": true
       },
       {
         "id": 10,
@@ -756,9 +861,6 @@
           22,
           27
         ],
-        "hora": [
-          3
-        ],
         "kar": [],
         "month": [],
         "tithi": [],
@@ -768,7 +870,11 @@
           4,
           5
         ],
-        "source": "child"
+        "source": "child",
+        "preferredHora": [
+          3
+        ],
+        "lagna": []
       },
       {
         "id": 11,
@@ -782,12 +888,9 @@
           13,
           17,
           22,
+          19,
           23,
           27
-        ],
-        "hora": [
-          3,
-          4
         ],
         "kar": [],
         "month": [],
@@ -801,7 +904,20 @@
           13
         ],
         "day": [],
-        "source": "travel"
+        "source": "travel",
+        "preferredHora": [
+          1,
+          3,
+          4
+        ],
+        "lagna": [
+          1,
+          2,
+          4,
+          5,
+          7,
+          9
+        ]
       },
       {
         "id": 12,
@@ -822,23 +938,24 @@
           26,
           27
         ],
-        "hora": [
-          1
-        ],
         "kar": [
           5
         ],
         "month": [],
         "tithi": [],
         "day": [],
-        "source": "garden"
+        "source": "garden",
+        "preferredHora": [
+          1,
+          4
+        ],
+        "lagna": []
       },
       {
         "id": 13,
         "en": "Other",
         "ta": "மற்றவை",
         "star": [],
-        "hora": [],
         "kar": [],
         "month": [],
         "tithi": [
@@ -856,7 +973,9 @@
           4,
           5
         ],
-        "source": "P"
+        "source": "P",
+        "preferredHora": [],
+        "lagna": []
       }
     ],
     "supplied": [
@@ -1209,6 +1328,19 @@
         13,
         20
       ]
-    }
+    },
+    "goodHora": [
+      1,
+      3,
+      4,
+      5
+    ],
+    "goodGowri": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
   }
 }

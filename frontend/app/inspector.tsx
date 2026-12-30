@@ -4,9 +4,7 @@ import {
   names,
   values,
   zero,
-  goodYoga,
-  checksWeekday,
-  VEHICLE,
+  automaticChecks,
   suggestions,
   type Day,
   type Trace,
@@ -140,23 +138,22 @@ export function Inspector({
   const trace = traces[mode],
     settings = configs[mode],
     yogams = special(day, r);
-  const keys: string[] = [];
+  const keys = automaticChecks(r, mode === 1 ? 0 : event, settings);
   const desc: Record<string, string> = {
+    daylight: t("Sunrise to midday", "சூரிய உதயம் முதல் நண்பகல் வரை"),
+    avoidLagna: t("Exclude Aquarius Lagna", "கும்ப லக்னம் விலக்கு"),
+    moonHora: t("Moon Horai only while waxing", "வளர்பிறையில் மட்டும் சந்திர ஓரை"),
     civil: t("Calendar weekday", "நாள்காட்டிக் கிழமை"),
     vara: t("Sunrise weekday", "உதயக் கிழமை"),
     quarter: t("Pada restriction", "பாத விலக்கு"),
     ashtama: t("Chandrashtamam", "சந்திராஷ்டமம்"),
     second: t("Second Tara Balam", "இரண்டாம் தாராபலம்"),
   };
-  if (checksWeekday(mode === 1 ? 0 : event, settings))
-    keys.push("civil", "vara");
-  if (mode !== 1 && event === VEHICLE) keys.push("hora");
-  if (settings.subha) keys.push("tithi", "yoga", "kar");
   n.block.forEach((name, j) => {
     desc["block" + j] = name;
     if (settings.block & (1 << j)) keys.push("block" + j);
   });
-  for (const k of ["personal", "quarter", "chandra", "ashtama"] as const)
+  for (const k of ["personal", "chandra", "ashtama"] as const)
     if (settings[k] && (!["chandra", "ashtama"].includes(k) || settings.rasi))
       keys.push(k);
   if (settings.personal && settings.second) keys.push("second");
@@ -183,9 +180,15 @@ export function Inspector({
       return suggestions(r, mode === 1 ? 0 : event, settings)
         .day.map((i) => n.day[i])
         .join(", ");
-    if (k === "hora")
-      return rules.hora.map((i: number) => option("hora", i)).join(", ");
-    if (k === "yoga") return goodYoga.map((i) => option(k, i)).join(", ");
+    if (["hora", "gow", "tamil", "yoga"].includes(k))
+      return suggestions(r, mode === 1 ? 0 : event, settings)
+        [k].map(
+          (i) =>
+            option(k, i) +
+            (k === "hora" && i === 1 ? " (" + n.phase[0] + ")" : ""),
+        )
+        .join(", ");
+
     if (k === "kar")
       return [
         1,
@@ -200,6 +203,8 @@ export function Inspector({
         .join(", ");
     if (k === "tithi" && rules.tithi.length)
       return rules.tithi.map((v: number) => option(k, v)).join(", ");
+    if (k === "tithi")
+      return t("Avoid 4, 9, 14 and new moon", "4, 9, 14 மற்றும் அமாவாசை விலக்கு");
     return "";
   }
   const fullBlocks = keys.filter(
@@ -309,9 +314,13 @@ export function Inspector({
         const failed = trace.filter((x) => x.failed.includes(k));
         const key = k.startsWith("filter-")
           ? k.slice(7)
-          : k === "vara"
-            ? "day"
-            : k;
+          : k === "moonHora"
+            ? "hora"
+            : k === "avoidLagna"
+              ? "rasi"
+              : k === "vara"
+                ? "day"
+                : k;
         const periods = mergePeriods(
           trace.map((x) => ({
             start: x.start,
@@ -321,7 +330,10 @@ export function Inspector({
               (k === "civil" || k === "filter-day"
                 ? n.day[new Date(date).getUTCDay()]
                 : n[key]
-                  ? option(key, values(x.span, settings, r)[key])
+                  ? option(key, values(x.span, settings, r)[key]) +
+                    (key === "hora" && x.span[8] === 1
+                      ? " · " + n.phase[+(x.span[3] > 15)]
+                      : "")
                   : x.failed.includes(k)
                     ? t("Blocked", "விலக்கு")
                     : passed),

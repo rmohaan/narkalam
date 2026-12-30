@@ -34,6 +34,7 @@ import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
   VEHICLE,
+  checksWeekday,
   ruleVersion,
   type Filters,
   type Match,
@@ -195,6 +196,7 @@ export default function Page() {
     tithi: t("Tithi", "திதி"),
     phase: t("Moon phase", "பிறை"),
     block: t("Excluded periods", "விலக்கிய நேரங்கள்"),
+    daylight: t("Before local midday", "நண்பகலுக்கு முன்"),
     min: t("Minimum duration", "குறைந்தபட்ச நேரம்"),
     personal: t("Tara Balam", "தாராபலம்"),
   };
@@ -877,8 +879,8 @@ export default function Page() {
                         )
                       : mode === 2
                         ? t(
-                            "All suggested event filters are required. Personal filters stay in My search.",
-                            "நிகழ்வுக்கான பரிந்துரைகள் அனைத்தும் கட்டாயம்.",
+                            "Adds event stars, months and marriage Pada checks where applicable. Personal filters stay in My search.",
+                            "நிகழ்வின் நட்சத்திரம், மாதம் மற்றும் திருமணப் பாத விதிகள் பொருந்தும்.",
                           )
                         : t(
                             "Sunrise to next sunrise (+1). These combinations are independent of search filters and do not guarantee a suitable event time.",
@@ -911,8 +913,8 @@ export default function Page() {
               !error && (
                 <p className="vehiclePolicy">
                   {t(
-                    "Vehicle purchase · Jupiter or Venus Horai only, on Monday, Wednesday, Thursday or Friday. Applies even with Subha off.",
-                    "வாகனம் வாங்குதல் · திங்கள், புதன், வியாழன், வெள்ளியில் குரு அல்லது சுக்கிர ஓரை மட்டும். சுப முகூர்த்தம் அணைத்திருந்தாலும் இது பொருந்தும்.",
+                    "Vehicle purchases always use Monday, Wednesday, Thursday or Friday, favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai.",
+                    "வாகனம் வாங்குதல் · திங்கள், புதன், வியாழன், வெள்ளி மட்டும். நல்ல கௌரியும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரையும் அவசியம்.",
                   )}
                 </p>
               )}
@@ -1313,17 +1315,15 @@ export default function Page() {
               change={() => auto(!applyEvent)}
             />
           </div>
-          {applyEvent && (
+          {applyEvent && modal !== "compareEvent" && (
             <p>
-              {Object.entries(suggestions(r, temp.event, f))
-                .filter(
-                  ([k, v]) =>
-                    ["star", "month", "hora", "yoga", "tamil", "kar"].includes(
-                      k,
-                    ) && v.length,
-                )
+              {Object.entries(eventSelection(r, temp.event, f))
                 .map(([k, v]) => labels[k] + " (" + v.length + ")")
-                .join(" · ")}
+                .join(" · ") ||
+                t(
+                  "Shared checks already apply.",
+                  "பொது விதிகள் ஏற்கனவே பொருந்தும்.",
+                )}
             </p>
           )}
           <p>
@@ -1465,11 +1465,59 @@ export default function Page() {
               )}
             </p>
           )}
-          {query.event === VEHICLE && key === "hora" && (
+          {key === "hora" && (
+            <>
+              <p>
+                {t(
+                  "Subha Horai include Mercury, Jupiter, Venus and the waxing Moon. The waning Moon restriction applies only to Moon Horai.",
+                  "புதன், குரு, சுக்கிரன், வளர்பிறை சந்திரன் சுப ஓரைகள். தேய்பிறையில் சந்திர ஓரை மட்டுமே இந்தப் பிறை விதியால் விலக்கப்படும்.",
+                )}
+              </p>
+              {!!r.events[query.event].preferredHora.length && (
+                <p>
+                  {t(
+                    "Event preferences, not exclusions",
+                    "நிகழ்வு விருப்பங்கள் மட்டும்",
+                  )}{" "}
+                  ·{" "}
+                  {r.events[query.event].preferredHora
+                    .map(
+                      (id: number) =>
+                        option("hora", id) +
+                        (id === 1 ? " (" + n.phase[0] + ")" : ""),
+                    )
+                    .join(", ")}
+                </p>
+              )}
+              {query.event === VEHICLE && (
+                <div className="links">
+                  <a
+                    href={r.sources.vehicleHora}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t("Jupiter & Venus", "குரு, சுக்கிரன்")}
+                  </a>
+                  <a href={r.sources.mercury} target="_blank" rel="noreferrer">
+                    {t("Mercury for vehicles", "வாகனத்துக்கு புதன்")}
+                  </a>
+                </div>
+              )}
+            </>
+          )}
+          {key === "tamil" && (
             <p>
               {t(
-                "Vehicle purchase requires Jupiter or Venus Horai. You can narrow this choice.",
-                "வாகனம் வாங்க குரு அல்லது சுக்கிர ஓரை மட்டும். இவற்றில் ஒன்றைத் தேர்வு செய்யலாம்.",
+                "Subha requires Amirtha or Siddha, using the weekday and star. The published star and yoga transition times may differ.",
+                "சுப நேரத்திற்கு கிழமை, நட்சத்திரத்தின் அடிப்படையில் அமிர்தம் அல்லது சித்தம் தேவை.",
+              )}
+            </p>
+          )}
+          {key === "gow" && (
+            <p>
+              {t(
+                "Subha excludes Rogam, Soram and Visham. Eight daylight and eight night periods follow the local sun.",
+                "சுப நேரத்தில் ரோகம், சோரம், விஷம் விலக்கப்படும். உள்ளூர் உதயம், அஸ்தமனம் அடிப்படையில் பகல் மற்றும் இரவு தலா எட்டு பகுதிகள்.",
               )}
             </p>
           )}
@@ -1480,9 +1528,10 @@ export default function Page() {
                 <button
                   key={a}
                   disabled={
-                    query.event === VEHICLE &&
-                    key === "hora" &&
-                    !rec.hora.includes(value)
+                    checksWeekday(query.event, f) &&
+                    ["hora", "gow"].includes(key) &&
+                    !rec[key].includes(value) &&
+                    !picked.includes(value)
                   }
                   aria-pressed={picked.includes(value)}
                   className={picked.includes(value) ? "active" : ""}
@@ -1513,7 +1562,7 @@ export default function Page() {
                   (
                     {
                       kar: "B",
-                      hora: query.event === VEHICLE ? "vehicleHora" : "O",
+                      hora: "horaTamil",
                       yoga: "D",
                       tamil: "A",
                       gow: "gowri",
@@ -1587,8 +1636,8 @@ export default function Page() {
           </p>
           <p>
             {t(
-              "Vehicle purchases require Jupiter or Venus Horai and always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
-              "வாகனம் வாங்க குரு அல்லது சுக்கிர ஓரை மட்டும். ஞாயிறு, செவ்வாய், சனி எப்போதும் விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
+              "Subha and vehicle searches require favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai. Vehicle purchases always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Nama Yoga, Tamil Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
+              "சுப நேரத்திற்கும் வாகனம் வாங்கவும் நல்ல கௌரி மற்றும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரை அவசியம். வாகனம் வாங்க ஞாயிறு, செவ்வாய், சனி விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, நாமயோகம், தமிழ் யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
             )}
           </p>
           {r && (
@@ -1607,10 +1656,16 @@ export default function Page() {
                   "சூரிய உதயத்தில் பஞ்சாங்க நாள் தொடங்குகிறது. நேரங்கள் முழு நிமிடங்களாகக் காட்டப்படும்.",
                 )}
               </p>
+              <p>
+                {t(
+                  "Horai, Gowri and Tamil Yoga are checked separately. Event-specific adds stars, months and marriage Pada checks. Select preferred Lagna or Karana separately to narrow the results.",
+                  "ஓரை, கௌரி, தமிழ் யோகம் தனித்தனியே கணக்கிடப்படும். நிகழ்வுக்கான நட்சத்திரம், மாதம், திருமணப் பாத விதிகள் சேரும். விருப்ப லக்னம், கரணத்தைத் தனியே தேர்ந்தெடுக்கலாம்.",
+                )}
+              </p>
               <div className="links">
                 {[
                   r.events[query.event].source,
-                  query.event === VEHICLE ? "vehicleHora" : "O",
+                  "horaTamil",
                   "A",
                   "Y",
                   "B",
@@ -1713,12 +1768,9 @@ export default function Page() {
             </b>
             <p>
               {[
-                detail.event === VEHICLE &&
-                detail.ruleVersion === ruleVersion(VEHICLE)
-                  ? t(
-                      "Vehicle weekdays · Jupiter or Venus Horai",
-                      "வாகனக் கிழமைகள் · குரு அல்லது சுக்கிர ஓரை",
-                    )
+                checksWeekday(detail.event, detail.settings) &&
+                detail.ruleVersion === ruleVersion(detail.event)
+                  ? t("Favourable Horai and Gowri", "நல்ல ஓரை மற்றும் கௌரி")
                   : "",
                 detail.settings.subha
                   ? t("Subha Muhurtham", "சுப முகூர்த்தம்")
@@ -1751,7 +1803,13 @@ export default function Page() {
               {Object.keys(labels)
                 .filter(
                   (k) =>
-                    !["block", "min", "personal", "chandra"].includes(k) &&
+                    ![
+                      "block",
+                      "min",
+                      "personal",
+                      "chandra",
+                      "daylight",
+                    ].includes(k) &&
                     (k !== "pak" || birdFor(detail.settings) >= 0),
                 )
                 .map((k) => {

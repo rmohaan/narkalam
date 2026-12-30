@@ -48,7 +48,7 @@ test("February comparison and simultaneous failures", async ({ request }) => {
     .rows[0];
   expect(
     new Date(Math.ceil(general.times[0].start / 60) * 60000).toISOString(),
-  ).toContain("10:23:00");
+  ).toContain("11:15:00");
   const short: Trace[] = [];
   expect(
     matches(pair, { ...defaults, min: 130 }, r, 0, zone, "Chennai", short).rows,
@@ -74,7 +74,7 @@ for (const width of [320, 820, 1440])
       const dialog = page.getByRole("dialog");
       await dialog.locator("input[type=date]").fill("2027-02-18");
       await expect(dialog).toContainText("Guru Pushya");
-      await expect(dialog).toContainText("15:53–18:00");
+      await expect(dialog).toContainText("16:45–18:00");
       await expect(
         dialog.locator(".compareChoices button").last(),
       ).toContainText("No qualifying time");
