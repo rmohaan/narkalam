@@ -1,0 +1,304 @@
+export type Day = {
+  date: string;
+  previous: number;
+  rise: number;
+  set: number;
+  next: number;
+  spans: number[][];
+};
+export type WindowTime = { start: number; end: number; parts: number[][] };
+export type Match = {
+  day: Day;
+  times: WindowTime[];
+  zone: string;
+  city: string;
+  event: number;
+  settings: Filters;
+};
+export type Filters = {
+  subha: boolean;
+  block: number;
+  min: number;
+  from: string;
+  to: string;
+  birth: number;
+  half: number;
+  bird: number;
+  personal: boolean;
+  second: number;
+  quarter: boolean;
+  custom: boolean;
+  method: string;
+  rasi: number;
+  chandra: boolean;
+  ashtama: boolean;
+  selected: Record<string, number[]>;
+  prefer?: Record<string, boolean>;
+  omit: Record<string, boolean>;
+};
+export const defaults: Filters = {
+  subha: true,
+  block: 31,
+  min: 30,
+  from: "06:00",
+  to: "18:00",
+  birth: 0,
+  half: 0,
+  bird: -1,
+  personal: false,
+  second: 0,
+  quarter: false,
+  custom: false,
+  method: "drik",
+  rasi: 0,
+  chandra: false,
+  ashtama: false,
+  selected: {},
+  omit: {},
+};
+export const goodYoga = [
+  2, 3, 4, 5, 7, 8, 11, 12, 14, 16, 18, 20, 21, 22, 23, 24, 25, 26,
+];
+export function suggestions(
+  r: any,
+  event: number,
+  f: Filters,
+): Record<string, number[]> {
+  const e = r.events[event];
+  return {
+    star: f.custom ? r.supplied[event] : e.star,
+    day: e.day,
+    month: e.month,
+    tithi: e.tithi,
+    hora: e.hora,
+    kar: f.custom
+      ? [1, 2, 3, 4, 5, 6]
+      : e.kar.length
+        ? e.kar
+        : [1, 2, 3, 4, 5, 6],
+    yoga: f.custom ? goodYoga.slice(0, -1) : goodYoga,
+    tamil: [1, 2],
+    gow: [0, 1, 2, 3, 4],
+    pak: [0, 1],
+    phase: [1],
+  };
+}
+export function birdFor(f: Filters) {
+  if (f.bird >= 0) return f.bird;
+  if (!f.birth || !f.half) return -1;
+  const n =
+    f.birth <= 5
+      ? 0
+      : f.birth <= 11
+        ? 1
+        : f.birth <= 16
+          ? 2
+          : f.birth <= 21
+            ? 3
+            : 4;
+  return f.half === 1 ? n : 4 - n;
+}
+export function values(
+  s: number[],
+  f: Filters,
+  r: any,
+): Record<string, number> {
+  const bird = birdFor(f),
+    phase = s[3] > 15 ? 2 : 1;
+  return {
+    rasi: s[15],
+    star: s[2],
+    tithi: ((s[3] - 1) % 15) + 1,
+    kar: s[4],
+    yoga: s[5],
+    month: s[6],
+    tamil: s[7],
+    hora: s[8],
+    gow: s[9],
+    day: s[11],
+    phase,
+    pak:
+      bird < 0
+        ? -1
+        : Number(
+            r.pakshi[bird + (phase - 1) * 5][Math.floor(s[13] / 10)][
+              s[13] % 10
+            ],
+          ),
+  };
+}
+export function matches(
+  days: Day[],
+  f: Filters,
+  r: any,
+  event: number,
+  zone: string,
+  city: string,
+) {
+  const recommended = suggestions(r, event, f);
+  const failures: Record<string, number> = {};
+  const rows: Match[] = [];
+  const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+  const left = mins(f.from),
+    right = mins(f.to);
+  const selected = Object.entries(f.selected).filter(([, a]) => a.length);
+  const tara = (birth: number, star: number) =>
+    [0, 2, 4, 6, 8].includes((((star - birth + 27) % 27) + 1) % 9);
+  function why(s: number[], weekday: number) {
+    const v = values(s, f, r);
+    if (s[10] & f.block) return "block";
+    if (f.subha) {
+      if (
+        ![1, 3, 4, 5].includes(v.day) &&
+        !recommended.day.length &&
+        ![4, 5, 6, 7, 11].includes(event)
+      )
+        return "day";
+      if (recommended.day.length && !recommended.day.includes(v.day))
+        return "day";
+      if (
+        recommended.tithi.length
+          ? !recommended.tithi.includes(v.tithi)
+          : [4, 9, 14].includes(v.tithi) || s[3] === 30
+      )
+        return "tithi";
+      if (!goodYoga.includes(v.yoga)) return "yoga";
+      if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom))
+        return "kar";
+    }
+    const moonSign = Math.floor(((v.star - 1) * 4 + s[12] - 1) / 9) + 1;
+    const house = ((moonSign - f.rasi + 12) % 12) + 1;
+    if (
+      f.rasi &&
+      ((f.ashtama && house === 8) ||
+        (f.chandra && ![1, 3, 6, 7, 10, 11].includes(house)))
+    )
+      return "chandra";
+    if (
+      f.personal &&
+      (!tara(f.birth, v.star) || (f.second && !tara(f.second, v.star)))
+    )
+      return "personal";
+    if (
+      f.quarter &&
+      (([10, 19].includes(v.star) && s[12] === 1) ||
+        (v.star === 27 && s[12] === 4))
+    )
+      return "star";
+    if (f.selected.rasi?.length && !v.rasi) return "rasi";
+    for (const [key, set] of selected)
+      if (
+        !f.prefer?.[key] &&
+        set.includes(key === "day" ? weekday : v[key]) === !!f.omit[key]
+      )
+        return key;
+    return "";
+  }
+  for (let i = 1; i < days.length; i++) {
+    const day = days[i],
+      mid = Date.parse(day.date + "T00:00:00Z") / 1000;
+    const times: WindowTime[] = [];
+    for (const s of [...days[i - 1].spans, ...day.spans]) {
+      const base = mid - s[14];
+      for (const [lo, hi] of left < right
+        ? [[left, right]]
+        : [
+            [0, right],
+            [left, 1440],
+          ]) {
+        const a = Math.max(s[0], base + lo * 60),
+          b = Math.min(s[1], base + hi * 60);
+        if (b <= a) continue;
+        const reason = why(s, new Date(mid * 1000).getUTCDay());
+        if (reason) {
+          failures[reason] = (failures[reason] || 0) + b - a;
+          continue;
+        }
+        const prev = times.at(-1);
+        if (prev && prev.end === a) {
+          prev.end = b;
+          prev.parts.push(s);
+        } else times.push({ start: a, end: b, parts: [s] });
+      }
+    }
+    const valid = times.filter(
+      (t) => Math.floor(t.end / 60) - Math.ceil(t.start / 60) >= f.min,
+    );
+    if (valid.length !== times.length) failures.min = (failures.min || 0) + 1;
+    if (valid.length)
+      rows.push({ day, times: valid, city, zone, event, settings: f });
+  }
+  const preferences = selected.filter(([k]) => f.prefer?.[k]);
+  if (preferences.length) {
+    const scores = new Map<Match, number>();
+    for (const row of rows) {
+      let score = 0;
+      const weekday = new Date(row.day.date + "T12:00:00").getDay();
+      for (const w of row.times)
+        for (const s of w.parts) {
+          const v = values(s, f, r);
+          const hits = preferences.filter(([k, list]) =>
+            list.includes(k === "day" ? weekday : v[k]),
+          ).length;
+          score += hits * (Math.min(w.end, s[1]) - Math.max(w.start, s[0]));
+        }
+      scores.set(row, score);
+    }
+    rows.sort((a, b) => scores.get(b)! - scores.get(a)!);
+  }
+  return {
+    rows,
+    failures,
+    missing: days.slice(1).filter((d) => !d.spans.length).length,
+  };
+}
+export const names = (ta: boolean) =>
+  Object.fromEntries(
+    Object.entries({
+      rasi: [
+        "Mesha|Vrishabha|Mithuna|Karka|Simha|Kanya|Tula|Vrischika|Dhanu|Makara|Kumbha|Meena",
+        "மேஷம்|ரிஷபம்|மிதுனம்|கடகம்|சிம்மம்|கன்னி|துலாம்|விருச்சிகம்|தனுசு|மகரம்|கும்பம்|மீனம்",
+      ],
+      star: [
+        "Ashwini|Bharani|Krittika|Rohini|Mrigashirsha|Ardra|Punarvasu|Pushya|Ashlesha|Magha|Purva Phalguni|Uttara Phalguni|Hasta|Chitra|Swati|Vishakha|Anuradha|Jyeshtha|Moola|Purva Ashadha|Uttara Ashadha|Shravana|Dhanishta|Shatabhisha|Purva Bhadrapada|Uttara Bhadrapada|Revati",
+        "அசுவினி|பரணி|கார்த்திகை|ரோகிணி|மிருகசீரிடம்|திருவாதிரை|புனர்பூசம்|பூசம்|ஆயில்யம்|மகம்|பூரம்|உத்திரம்|அஸ்தம்|சித்திரை|சுவாதி|விசாகம்|அனுஷம்|கேட்டை|மூலம்|பூராடம்|உத்திராடம்|திருவோணம்|அவிட்டம்|சதயம்|பூரட்டாதி|உத்திரட்டாதி|ரேவதி",
+      ],
+      month: [
+        "Chithirai|Vaikasi|Aani|Aadi|Avani|Purattasi|Aippasi|Karthigai|Margazhi|Thai|Maasi|Panguni",
+        "சித்திரை|வைகாசி|ஆனி|ஆடி|ஆவணி|புரட்டாசி|ஐப்பசி|கார்த்திகை|மார்கழி|தை|மாசி|பங்குனி",
+      ],
+      tithi: [
+        "Pratipada|Dwitiya|Tritiya|Chaturthi|Panchami|Shashti|Saptami|Ashtami|Navami|Dashami|Ekadashi|Dwadashi|Trayodashi|Chaturdashi|Full / new moon",
+        "பிரதமை|துவிதியை|திருதியை|சதுர்த்தி|பஞ்சமி|சஷ்டி|சப்தமி|அஷ்டமி|நவமி|தசமி|ஏகாதசி|துவாதசி|திரயோதசி|சதுர்த்தசி|பௌர்ணமி / அமாவாசை",
+      ],
+      hora: [
+        "Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn",
+        "சூரியன்|சந்திரன்|செவ்வாய்|புதன்|குரு|சுக்கிரன்|சனி",
+      ],
+      kar: [
+        "Bava|Balava|Kaulava|Taitila|Gara|Vanija|Vishti|Shakuni|Chatushpada|Naga|Kimstughna",
+        "பவம்|பாலவம்|கௌலவம்|தைதுலம்|கரசை|வணிசை|விஷ்டி|சகுனி|சதுஷ்பாதம்|நாகம்|கிம்ஸ்துக்னம்",
+      ],
+      yoga: [
+        "Vishkambha|Preeti|Ayushman|Saubhagya|Shobhana|Atiganda|Sukarma|Dhriti|Shula|Ganda|Vriddhi|Dhruva|Vyaghata|Harshana|Vajra|Siddhi|Vyatipata|Variyan|Parigha|Shiva|Siddha|Sadhya|Shubha|Shukla|Brahma|Indra|Vaidhriti",
+        "விஷ்கம்பம்|பிரீதி|ஆயுஷ்மான்|சௌபாக்கியம்|சோபனம்|அதிகண்டம்|சுகர்மம்|திருதி|சூலம்|கண்டம்|விருத்தி|துருவம்|வியாகாதம்|ஹர்ஷணம்|வஜ்ரம்|சித்தி|வியதீபாதம்|வரீயான்|பரிகம்|சிவம்|சித்தம்|சாத்தியம்|சுபம்|சுக்கிலம்|பிரம்மம்|இந்திரம்|வைதிருதி",
+      ],
+      tamil: ["Amirtha|Siddha|Marana", "அமிர்தம்|சித்தம்|மரணம்"],
+      gow: [
+        "Amirdha|Dhanam|Uthi|Laabam|Sugam|Rogam|Soram|Visham",
+        "அமிர்தம்|தனம்|உத்தி|லாபம்|சுகம்|ரோகம்|சோரம்|விஷம்",
+      ],
+      pak: ["Ruling|Eating|Walking|Sleeping|Death", "அரசு|ஊண்|நடை|துயில்|சாவு"],
+      bird: ["Vulture|Owl|Crow|Cock|Peacock", "வல்லூறு|ஆந்தை|காகம்|கோழி|மயில்"],
+      phase: ["Waxing|Waning", "வளர்பிறை|தேய்பிறை"],
+      day: [
+        "Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday",
+        "ஞாயிறு|திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி",
+      ],
+      block: [
+        "Rahu Kalam|Yamagandam|Kuligai|Dur Muhurtham|Varjyam",
+        "ராகு காலம்|எமகண்டம்|குளிகை|துர்முகூர்த்தம்|வர்ஜ்யம்",
+      ],
+    }).map(([k, v]) => [k, v[+ta].split("|")]),
+  );
+export const zero = ["day", "hora", "gow", "pak", "bird"];

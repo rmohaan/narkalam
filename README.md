@@ -1,0 +1,54 @@
+# Muhurtham · Tamil Panchangam 2027
+
+## Build from GitHub
+
+Use Java 21+, Maven, Node 22.13+ or 24 and npm. Run `./build.sh` once after cloning. It installs the locked dependencies and generates the local almanac from `data/rules.json` if missing. The server calculates both Chennai calendars on first launch. The packaged ZIP already includes the JAR and data.
+
+## Open the app
+
+On macOS, double-click **Start Muhurtham.command** in the extracted folder. Java 21 or newer is required. This starts a local server and opens [the planner](http://127.0.0.1:8097/). Press Control-C in the launcher terminal to stop it. If it is already running, the launcher opens the existing instance.
+
+For manual startup, open a terminal in the project directory and run the following commands.
+
+```sh
+cd backend
+java -jar target/planner-1.0.0.jar
+```
+
+Keep the writable data directory next to backend. The packaged Next.js export, local fonts and Spring Boot API run together. Neither PostgreSQL nor an internet connection is needed for searches. Reference links require internet access.
+
+## Find a time
+
+1. Choose a date or date range within 2027. One tap selects a single day. A second date sets the range. Use Full year for January through December.
+2. Choose the event location. For other cities enter latitude, longitude and the IANA time zone. Use negative longitudes west of Greenwich. Confirm that coordinates and time zone agree.
+3. Choose an occasion or leave it open. Include suggested filters makes the listed recommendations mandatory. Select Find times. Tap the method under the result count to switch calendars.
+4. Select Filters on small screens. Expand Panchangam for individual inclusion, exclusion and preference controls. A gold star marks a suggestion. Prefer ranks dates by accumulated matching minutes, with one contribution per preference. Longer matches can outrank shorter ones. Longest first overrides this ranking. Disable Subha Muhurtham to use only your explicit filters.
+5. Open a date and expand a time window to inspect the contributing values and transitions. Day cards summarize the first window. Bookmark a date to keep a snapshot in that browser. The language control switches between English and Tamil.
+
+**Privacy and access.** Only the local machine can access the server by default. The layout adapts to mobile and tablet browsers. To test on a separate device on a trusted private network, stop the default server and double-click **Start Wi-Fi.command**. It prints the address to open on your phone and iPad and retains localhost access on the Mac. Keep the Mac awake. Press Control-C to stop both listeners. If the Mac changes address, restart the Wi-Fi launcher. For a manual launch, add `--muhurtham.wifi=<private-IPv4-address>` to the JAR command. This exposes an unauthenticated HTTP server to that network. Avoid public networks and port forwarding. For a shared deployment add access controls, TLS, storage limits and request limits first.
+
+## How to interpret results
+
+These are traditional calendar matches. The Subha switch applies the selected event’s weekday and Tithi rules, nine whole-Yoga exclusions and Karana restrictions. Event stars, Tamil months, Horai, Lagna, Tamil Yoga, Pakshi and personal rules can be added separately. The alternate supplied preset changes recommended stars, Karanams and Nama Yogams. The free-text Other field labels a general search. It does not infer new rules. There is no medical scheduling preset.
+
+- The weekday selector uses the civil date. Vara changes at sunrise. Pre-sunrise windows can therefore use the preceding Vara. The app calculates day and night lengths separately and clips results to each civil date. Equal clock inputs cover the entire date. A range across midnight selects the two portions of each civil day. Minimum duration is enforced per civil day after rounding starts up and ends down to whole minutes.
+- Time intervals use UTC epoch seconds, a half-open end and the actual zone offset. The display uses local clock times. Clock changes can create repeated labels. Locations without an ordered sunrise, sunset and following sunrise cannot provide complete day/night filters. Approximate Lagna is disabled at absolute latitudes of 66 degrees or more.
+- Tara Balam uses inclusive birth-star counting and favours positions 2, 4, 6, 8 and 9. Chandra Balam uses houses 1, 3, 6, 7, 10 and 11. Chandrashtamam excludes the eighth. Enter the birth Rasi explicitly for lunar-sign checks. Birth details stay client-side. Saved snapshots omit birth inputs but retain the derived bird when Pakshi is active.
+- Birth bird comes from direct entry or the birth star and birth half. The ten activity tables follow Nithra’s Panja Patchi, printed pp. 24–28 and 37–41. The fixed 06:00 clock is divided into ten contiguous 144-minute intervals. The event’s lunar half selects the schedule. This is a fixed-clock interpretation. No unsupported seasonal scaling is applied.
+- Full ritual approval, planetary combustion, partial Visha Ghati exceptions, birth-chart generation and all lineage-specific exceptions are outside the implemented checks. Confirm important ceremonies with your chosen Panchangam or practitioner.
+
+## Calculation sources and assumptions
+
+- **Thirukanitham** uses offline hourly Sun and Moon longitudes, Greenwich solar hour angle and declination from [Astronomy Engine](https://github.com/cosinekitty/astronomy). The Java engine interpolates angles, finds transitions, divides local solar spans and builds the interval records. The sidereal correction is an approximate Lahiri value of 23.857092 degrees at J2000 plus 0.013968 degrees per Julian year. Sunrise uses the geometric disc centre without atmospheric refraction. Minutes can differ from printed sources.
+- **Vakya preview** uses a separate traditional longitude calculation. The [Journal of Astronomical History and Heritage study, section 4](https://files.sciengine.com/gridfs/1720197452725747712/CompletePDFofIssue.pdf#page=101) supplies the mean-sunrise epoch, Mesha year and solar corrections. Pai, Ramasubramanian, Sriram and Srinivas, *An overview of the vākya method of computing the longitudes of the sun and moon* (2016), sections 6–8, supplies the lunar cycle, dhruvas and correction. Lunar entries are reconstructed to the nearest minute of arc with daily interpolation. Both methods share modern local sunrise and approximate Lahiri Lagna. Historical examples were tested. Agreement with a specific 2027 Vakya publication remains unverified.
+- [Drik Panchang](https://www.drikpanchang.com/shubh-dates/info/choosing-auspicious-marriage-date.html), [Brihat Samhita 100](https://vedicpupil.in/library/books/brihat-samhita/chapter-100), [Nava Panchangam](https://navapanchangam.com/ta/learn/muhurtha_rules/amrita-siddha-marana-yogas), [Gowri tables](https://panchang.org/gowri-panchangam/) and [Varjyam offsets](https://www.drikpanchang.com/tutorials/panchang-utilities/nakshatra-thyajyam.html) inform the filters. The data file contains the remaining source links. Recommendations linked by analogy are editable suggestions.
+
+## Files and development
+
+The app reads `data/panchangam-2027.json` via CalendarRepository. Chennai is precomputed in both modes. Other locations are generated for the year on first use and persisted under coordinates, zone, method and engine version. This stores coordinates on disk. One process owns the file. It writes through a validated temporary file with atomic replacement and one backup. More locations increase memory and file size. For separate testing set MUHURTHAM_FILE to an absolute copy of the JSON. Use a writable filesystem supporting atomic moves.
+
+Each location has 366 solar days including 31 December 2026 for pre-sunrise coverage. The span array fields in order are start, end, star, Tithi 1–30, Karana, Nama Yoga, solar month, Tamil Yoga, Horai, Gowri, exclusion mask, Vara, Pada, Pakshi schedule index, UTC offset seconds and Lagna. Mask bits 1, 2, 4, 8 and 16 represent Rahu, Yamagandam, Kuligai, Dur Muhurtham and Varjyam.
+
+For a clean build, stop the app, install Java 21+, Maven, Node 22.13+ or 24 and npm, then run `./build.sh`. The frontend uses Next.js, TypeScript, Tailwind, a local shadcn-style Button and Radix Dialog. The backend uses Spring Boot 4.0.3. For development run the packaged backend and `npm run dev` inside frontend, then visit port 3097. Run `mvn test` in backend and `npm test` in frontend with Chrome installed and the packaged app running. The optional offline ephemeris generator `node prepare.cjs --rebuild` in frontend rebuilds positions and clears cached locations. Back up the file and stop the app first. It is unnecessary for routine builds.
+
+For v2 see [PostgreSQL migration instructions](DB/README.md). The database scripts are independent of v1 startup.
