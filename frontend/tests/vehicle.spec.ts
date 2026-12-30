@@ -5,6 +5,7 @@ import {
   suggestions,
   VEHICLE,
   type Day,
+  type Trace,
 } from "../app/engine";
 import { profile } from "../app/classify";
 for (const method of ["drik", "vakya"])
@@ -42,8 +43,8 @@ for (const method of ["drik", "vakya"])
           ...full,
           custom: true,
           subha: false,
-          selected: { day: [0, 2, 6] },
-          prefer: { day: true },
+          selected: { day: [0, 2, 6], hora: [0, 2, 6] },
+          prefer: { day: true, hora: true },
         },
       ]) {
         expect(suggestions(rules, VEHICLE, f).day).toEqual(allowed);
@@ -55,12 +56,67 @@ for (const method of ["drik", "vakya"])
               (row) =>
                 !allowed.includes(new Date(row.day.date).getUTCDay()) ||
                 row.times.some((w) =>
-                  w.parts.some((s) => !allowed.includes(s[11])),
+                  w.parts.some(
+                    (s) => !allowed.includes(s[11]) || ![4, 5].includes(s[8]),
+                  ),
                 ),
             )
             .map((row) => row.day.date),
         ).toEqual([]);
       }
+      const pair = days.slice(48, 50),
+        trace: Trace[] = [];
+      const row = matches(
+        pair,
+        { ...defaults, method },
+        rules,
+        VEHICLE,
+        zone,
+        "Chennai",
+        trace,
+      ).rows[0];
+      expect(
+        row.times.map((w) => [Math.ceil(w.start / 60), Math.floor(w.end / 60)]),
+      ).toEqual([
+        [
+          Date.parse("2027-02-18T16:16:00+05:30") / 60000,
+          Date.parse("2027-02-18T17:13:00+05:30") / 60000,
+        ],
+      ]);
+      for (const id of [0, 2, 6])
+        expect(
+          trace.some((x) => x.span[8] === id && x.failed.includes("hora")),
+        ).toBe(true);
+      expect(
+        matches(
+          pair,
+          { ...defaults, method, selected: { hora: [4] } },
+          rules,
+          VEHICLE,
+          zone,
+          "Chennai",
+        ).rows,
+      ).toHaveLength(0);
+      expect(
+        matches(
+          pair,
+          { ...defaults, method, min: 28, selected: { hora: [4] } },
+          rules,
+          VEHICLE,
+          zone,
+          "Chennai",
+        ).rows,
+      ).toHaveLength(1);
+      expect(
+        matches(
+          days,
+          { ...full, subha: false, selected: { hora: [0, 2, 6] } },
+          rules,
+          VEHICLE,
+          zone,
+          "Chennai",
+        ).rows,
+      ).toHaveLength(0);
       expect(
         matches(
           days,
@@ -94,7 +150,7 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.locator(".more").click();
   await expect(page.locator(".tile b")).toHaveText(
-    "01 03 04 05 08 10 11 12 15 17 18 19 22 24 25 26".split(" "),
+    "03 04 05 10 11 12 17 18 19 24 26".split(" "),
   );
   await page.locator(".whyDate").first().click();
   for (const dd of ["06", "07", "09"]) {
@@ -103,8 +159,15 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   }
   await page.keyboard.press("Escape");
   await toggle.click();
-  await page.locator(".more").click();
   await expect(page.locator(".tile b")).toHaveText(
-    "01 03 11 12 18 19 22 25 26".split(" "),
+    "03 11 12 18 19 26".split(" "),
   );
+  const card = page
+    .locator(".dayCard")
+    .filter({ has: page.locator(".tile b", { hasText: "18" }) });
+  await expect(card.locator(".timeRow")).toContainText("4:16 PM – 5:13 PM");
+  await card.locator(".timeRow").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("summary").first().click();
+  await expect(dialog.locator("details[open]")).toContainText("சுக்கிரன்");
 });

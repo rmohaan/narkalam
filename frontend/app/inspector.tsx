@@ -6,6 +6,7 @@ import {
   zero,
   goodYoga,
   checksWeekday,
+  VEHICLE,
   suggestions,
   type Day,
   type Trace,
@@ -149,6 +150,7 @@ export function Inspector({
   };
   if (checksWeekday(mode === 1 ? 0 : event, settings))
     keys.push("civil", "vara");
+  if (mode !== 1 && event === VEHICLE) keys.push("hora");
   if (settings.subha) keys.push("tithi", "yoga", "kar");
   n.block.forEach((name, j) => {
     desc["block" + j] = name;
@@ -181,6 +183,8 @@ export function Inspector({
       return suggestions(r, mode === 1 ? 0 : event, settings)
         .day.map((i) => n.day[i])
         .join(", ");
+    if (k === "hora")
+      return rules.hora.map((i: number) => option("hora", i)).join(", ");
     if (k === "yoga") return goodYoga.map((i) => option(k, i)).join(", ");
     if (k === "kar")
       return [

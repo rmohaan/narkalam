@@ -63,7 +63,7 @@ export const goodYoga = [
 // Vehicle weekday eligibility is mandatory even for a custom, non-Subha search.
 // Keep the original reference preferences separate from the planner policy.
 export const VEHICLE = 5;
-export const ruleVersion = (event: number) => (event === VEHICLE ? 4 : 3);
+export const ruleVersion = (event: number) => (event === VEHICLE ? 5 : 3);
 export function checksWeekday(event: number, f: Filters) {
   return f.subha || event === VEHICLE;
 }
@@ -187,6 +187,8 @@ export function matches(
       if (!recommended.day.includes(weekday)) fail("day", "civil");
       if (!recommended.day.includes(v.day)) fail("day", "vara");
     }
+    // Evaluate each solar hour before merging and applying minimum duration.
+    if (event === VEHICLE && !recommended.hora.includes(v.hora)) fail("hora");
     if (f.subha) {
       if (
         recommended.tithi.length

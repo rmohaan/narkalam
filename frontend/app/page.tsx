@@ -813,7 +813,9 @@ export default function Page() {
                 </h2>
                 <p>
                   {query.city[0]} · {short(query.from, query.to)} ·{" "}
-                  {query.reason || title(query.event)}
+                  {mode === 1 || mode === 3
+                    ? title(0)
+                    : query.reason || title(query.event)}
                 </p>
                 <button className="calcChoice" onClick={() => M("info")}>
                   {methodName(f.method)} <ChevronDown size={14} />
@@ -903,14 +905,17 @@ export default function Page() {
                 </button>
               </div>
             )}
-            {query.event === VEHICLE && mode !== 3 && !busy && !error && (
-              <p className="vehiclePolicy">
-                {t(
-                  "Vehicle purchase · Monday, Wednesday, Thursday and Friday only, even with Subha off.",
-                  "வாகனம் வாங்குதல் · சுப முகூர்த்தம் அணைத்திருந்தாலும் திங்கள், புதன், வியாழன், வெள்ளி மட்டும்.",
-                )}
-              </p>
-            )}
+            {query.event === VEHICLE &&
+              (mode === 0 || mode === 2) &&
+              !busy &&
+              !error && (
+                <p className="vehiclePolicy">
+                  {t(
+                    "Vehicle purchase · Jupiter or Venus Horai only, on Monday, Wednesday, Thursday or Friday. Applies even with Subha off.",
+                    "வாகனம் வாங்குதல் · திங்கள், புதன், வியாழன், வெள்ளியில் குரு அல்லது சுக்கிர ஓரை மட்டும். சுப முகூர்த்தம் அணைத்திருந்தாலும் இது பொருந்தும்.",
+                  )}
+                </p>
+              )}
             {missing > 0 && !busy && (
               <p className="note">
                 {missing}{" "}
@@ -1460,12 +1465,25 @@ export default function Page() {
               )}
             </p>
           )}
+          {query.event === VEHICLE && key === "hora" && (
+            <p>
+              {t(
+                "Vehicle purchase requires Jupiter or Venus Horai. You can narrow this choice.",
+                "வாகனம் வாங்க குரு அல்லது சுக்கிர ஓரை மட்டும். இவற்றில் ஒன்றைத் தேர்வு செய்யலாம்.",
+              )}
+            </p>
+          )}
           <div className="chips opts">
             {n[key].map((a, i) => {
               const value = i + (zero.includes(key) ? 0 : 1);
               return (
                 <button
                   key={a}
+                  disabled={
+                    query.event === VEHICLE &&
+                    key === "hora" &&
+                    !rec.hora.includes(value)
+                  }
                   aria-pressed={picked.includes(value)}
                   className={picked.includes(value) ? "active" : ""}
                   onClick={() =>
@@ -1495,7 +1513,7 @@ export default function Page() {
                   (
                     {
                       kar: "B",
-                      hora: "O",
+                      hora: query.event === VEHICLE ? "vehicleHora" : "O",
                       yoga: "D",
                       tamil: "A",
                       gow: "gowri",
@@ -1569,8 +1587,8 @@ export default function Page() {
           </p>
           <p>
             {t(
-              "Vehicle purchases always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
-              "வாகனம் வாங்க ஞாயிறு, செவ்வாய், சனி எப்போதும் விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
+              "Vehicle purchases require Jupiter or Venus Horai and always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
+              "வாகனம் வாங்க குரு அல்லது சுக்கிர ஓரை மட்டும். ஞாயிறு, செவ்வாய், சனி எப்போதும் விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
             )}
           </p>
           {r && (
@@ -1592,7 +1610,7 @@ export default function Page() {
               <div className="links">
                 {[
                   r.events[query.event].source,
-                  "O",
+                  query.event === VEHICLE ? "vehicleHora" : "O",
                   "A",
                   "Y",
                   "B",
@@ -1697,7 +1715,10 @@ export default function Page() {
               {[
                 detail.event === VEHICLE &&
                 detail.ruleVersion === ruleVersion(VEHICLE)
-                  ? t("Vehicle weekday rule", "வாகனம் வாங்கும் கிழமை விதி")
+                  ? t(
+                      "Vehicle weekdays · Jupiter or Venus Horai",
+                      "வாகனக் கிழமைகள் · குரு அல்லது சுக்கிர ஓரை",
+                    )
                   : "",
                 detail.settings.subha
                   ? t("Subha Muhurtham", "சுப முகூர்த்தம்")

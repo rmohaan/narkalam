@@ -1,4 +1,10 @@
-import { defaults, suggestions, type Day, type Filters } from "./engine";
+import {
+  VEHICLE,
+  defaults,
+  suggestions,
+  type Day,
+  type Filters,
+} from "./engine";
 
 // Sunday first. Stars are one-based, starting with Ashwini.
 export const yogamNames = [
@@ -32,7 +38,7 @@ export function eventSelection(r: any, event: number, f: Filters) {
   const pref = suggestions(r, event, f);
   return Object.fromEntries(
     ["star", "month", "hora", "yoga", "tamil", "kar"]
-      .filter((k) => pref[k].length)
+      .filter((k) => pref[k].length && !(event === VEHICLE && k === "hora"))
       .map((k) => [k, pref[k]]),
   );
 }

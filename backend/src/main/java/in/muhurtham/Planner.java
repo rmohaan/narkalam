@@ -36,24 +36,26 @@ class FileStore implements CalendarRepository {
 
   FileStore() throws IOException {
     data = mapper.readValue(path.toFile(), Almanac.class);
-    if (data.schema() == 1 && Set.of("v1.2", "v1.3").contains(data.engine())) {
+    if (data.schema() == 1 && Set.of("v1.2", "v1.3", "v1.4").contains(data.engine())) {
       // Recompute cached locations from their coordinates. Preserve the old
       // snapshot until the complete replacement passes serialization checks.
       try (var stream = FileStore.class.getResourceAsStream("/rules.json")) {
         var current = mapper.readTree(Objects.requireNonNull(stream)).get("rules");
         var rules = (tools.jackson.databind.node.ObjectNode) data.rules().deepCopy();
         if (rules.get("sources") instanceof tools.jackson.databind.node.ObjectNode sources)
-          for (String key : List.of("february", "sarvartha", "amrita", "ravi"))
+          for (String key : List.of("february", "sarvartha", "amrita", "ravi", "vehicleHora"))
             sources.set(key, current.get("sources").get(key));
+        var vehicle = (tools.jackson.databind.node.ObjectNode) rules.get("events").get(5);
+        vehicle.set("hora", current.get("events").get(5).get("hora"));
         rules.set("special", current.get("special"));
         ((tools.jackson.databind.node.ArrayNode) rules.get("am")).set(4, current.get("am").get(4));
         rules.set("dur", current.get("dur"));
         rules.set("extraVarjyam", current.get("extraVarjyam"));
         var locations = new ArrayList<Place>();
-        var updated = new Almanac(1, "v1.4", rules, data.start(), data.positions(), locations);
+        var updated = new Almanac(1, "v1.5", rules, data.start(), data.positions(), locations);
         for (var p : data.locations()) {
           var engine = new CalendarEngine(updated, p.latitude(), p.longitude(), ZoneId.of(p.zone()), p.method());
-          locations.add(engine.year(p.id().replaceFirst("_v1[.][23]$", "_v1.4")));
+          locations.add(engine.year(p.id().replaceFirst("_v1[.][234]$", "_v1.5")));
         }
         persist(updated);
       }
@@ -61,7 +63,7 @@ class FileStore implements CalendarRepository {
     if (
       data.schema() != 1 ||
       data.positions().length < 9000 ||
-      !data.engine().equals("v1.4")
+      !data.engine().equals("v1.5")
     ) throw new IOException("Incompatible almanac");
     for (String m : List.of("drik", "vakya"))
       load(13.0827, 80.2707, "Asia/Kolkata", m);
