@@ -60,6 +60,13 @@ export const defaults: Filters = {
 export const goodYoga = [
   2, 3, 4, 5, 7, 8, 11, 12, 14, 16, 18, 20, 21, 22, 23, 24, 25, 26,
 ];
+// Vehicle weekday eligibility is mandatory even for a custom, non-Subha search.
+// Keep the original reference preferences separate from the planner policy.
+export const VEHICLE = 5;
+export const ruleVersion = (event: number) => (event === VEHICLE ? 4 : 3);
+export function checksWeekday(event: number, f: Filters) {
+  return f.subha || event === VEHICLE;
+}
 export function suggestions(
   r: any,
   event: number,
@@ -70,14 +77,17 @@ export function suggestions(
     star: f.custom ? r.supplied[event] : e.star,
     // Keep the source event lists intact. Apply the app's stricter Subha policy
     // consistently to both suggestions and the actual interval checks.
-    day: f.subha
-      ? (e.day.length
-          ? e.day
-          : event === 11
-            ? [0, 1, 3, 4, 5]
-            : [1, 3, 4, 5]
-        ).filter((d: number) => d !== 2 && d !== 6)
-      : e.day,
+    day:
+      event === VEHICLE
+        ? [1, 3, 4, 5]
+        : f.subha
+          ? (e.day.length
+              ? e.day
+              : event === 11
+                ? [0, 1, 3, 4, 5]
+                : [1, 3, 4, 5]
+            ).filter((d: number) => d !== 2 && d !== 6)
+          : e.day,
     month: e.month,
     tithi: e.tithi,
     hora: e.hora,
@@ -173,9 +183,11 @@ export function matches(
       for (let i = 0; i < 5; i++)
         if (s[10] & f.block & (1 << i)) fail("block", "block" + i);
     }
-    if (f.subha) {
+    if (checksWeekday(event, f)) {
       if (!recommended.day.includes(weekday)) fail("day", "civil");
       if (!recommended.day.includes(v.day)) fail("day", "vara");
+    }
+    if (f.subha) {
       if (
         recommended.tithi.length
           ? !recommended.tithi.includes(v.tithi)
@@ -249,7 +261,7 @@ export function matches(
     if (valid.length !== times.length) failures.min = (failures.min || 0) + 1;
     if (valid.length)
       rows.push({
-        ruleVersion: 3,
+        ruleVersion: ruleVersion(event),
         day,
         times: valid,
         city,

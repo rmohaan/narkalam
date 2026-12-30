@@ -33,6 +33,8 @@ import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
+  VEHICLE,
+  ruleVersion,
   type Filters,
   type Match,
   type Day,
@@ -451,9 +453,11 @@ export default function Page() {
             change={() => patch({ subha: !f.subha })}
           />
           <button className="help" onClick={() => M("info")}>
-            {f.subha
-              ? t("Tue & Sat excluded", "செவ்வாய், சனி விலக்கு")
-              : t("How this works", "விளக்கம்")}{" "}
+            {query.event === VEHICLE
+              ? t("Sun, Tue & Sat excluded", "ஞாயிறு, செவ்வாய், சனி விலக்கு")
+              : f.subha
+                ? t("Tue & Sat excluded", "செவ்வாய், சனி விலக்கு")
+                : t("How this works", "விளக்கம்")}{" "}
             <Info size={13} />
           </button>
         </div>
@@ -618,14 +622,15 @@ export default function Page() {
               <i />
               {option("month", mo)}
             </span>
-            {modal === "saved" && row.ruleVersion !== 3 && (
-              <small>
-                {t(
-                  "Earlier rules · search again to verify",
-                  "பழைய விதிகள் · மீண்டும் தேடவும்",
-                )}
-              </small>
-            )}
+            {modal === "saved" &&
+              row.ruleVersion !== ruleVersion(row.event) && (
+                <small>
+                  {t(
+                    "Earlier rules · search again to verify",
+                    "பழைய விதிகள் · மீண்டும் தேடவும்",
+                  )}
+                </small>
+              )}
             {modal === "saved" && (
               <small>
                 {row.city} · {title(row.event)}
@@ -897,6 +902,14 @@ export default function Page() {
                   )}
                 </button>
               </div>
+            )}
+            {query.event === VEHICLE && mode !== 3 && !busy && !error && (
+              <p className="vehiclePolicy">
+                {t(
+                  "Vehicle purchase · Monday, Wednesday, Thursday and Friday only, even with Subha off.",
+                  "வாகனம் வாங்குதல் · சுப முகூர்த்தம் அணைத்திருந்தாலும் திங்கள், புதன், வியாழன், வெள்ளி மட்டும்.",
+                )}
+              </p>
             )}
             {missing > 0 && !busy && (
               <p className="note">
@@ -1556,8 +1569,8 @@ export default function Page() {
           </p>
           <p>
             {t(
-              "Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
-              "சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
+              "Vehicle purchases always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
+              "வாகனம் வாங்க ஞாயிறு, செவ்வாய், சனி எப்போதும் விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
             )}
           </p>
           {r && (
@@ -1673,7 +1686,7 @@ export default function Page() {
           )}
           <div className="explain">
             <b>
-              {detail.ruleVersion === 3
+              {detail.ruleVersion === ruleVersion(detail.event)
                 ? t("Why this date matches", "தேர்வுக்கான காரணம்")
                 : t(
                     "Saved under earlier rules. Search again before using this time.",
@@ -1682,6 +1695,10 @@ export default function Page() {
             </b>
             <p>
               {[
+                detail.event === VEHICLE &&
+                detail.ruleVersion === ruleVersion(VEHICLE)
+                  ? t("Vehicle weekday rule", "வாகனம் வாங்கும் கிழமை விதி")
+                  : "",
                 detail.settings.subha
                   ? t("Subha Muhurtham", "சுப முகூர்த்தம்")
                   : "",

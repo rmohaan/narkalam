@@ -5,6 +5,7 @@ import {
   values,
   zero,
   goodYoga,
+  checksWeekday,
   suggestions,
   type Day,
   type Trace,
@@ -146,7 +147,9 @@ export function Inspector({
     ashtama: t("Chandrashtamam", "சந்திராஷ்டமம்"),
     second: t("Second Tara Balam", "இரண்டாம் தாராபலம்"),
   };
-  if (settings.subha) keys.push("civil", "vara", "tithi", "yoga", "kar");
+  if (checksWeekday(mode === 1 ? 0 : event, settings))
+    keys.push("civil", "vara");
+  if (settings.subha) keys.push("tithi", "yoga", "kar");
   n.block.forEach((name, j) => {
     desc["block" + j] = name;
     if (settings.block & (1 << j)) keys.push("block" + j);
@@ -426,8 +429,8 @@ export function Inspector({
       })}
       <p>
         {t(
-          "Compare the same city and sunrise convention. These links may default to New Delhi or Chennai. Daily times truncate seconds. Search windows round inward.",
-          "ஒரே நகரம், உதய முறையைத் தேர்ந்தெடுக்கவும். இணைப்புகளில் டெல்லி அல்லது சென்னை இருக்கலாம். தேடல் நேரங்கள் முழு நிமிடங்களுக்குள் காட்டப்படும்.",
+          "Confirm the city shown on each site. Drik Panchang can remember a different city. Compare the same sunrise convention. Daily times truncate seconds. Search windows round inward.",
+          "ஒரே நகரம், உதய முறையைத் தேர்ந்தெடுக்கவும். இணைப்பைத் திறந்ததும் தேர்ந்தெடுத்த நகரத்தைச் சரிபார்க்கவும். தேடல் நேரங்கள் முழு நிமிடங்களுக்குள் காட்டப்படும்.",
         )}
       </p>
       <div className="links">
@@ -443,7 +446,7 @@ export function Inspector({
             year
           }
         >
-          Drik Panchang ↗
+          Drik Panchang · {t("Check", "சரிபார்க்கவும்")} {city[0]} ↗
         </a>
         <a
           target="_blank"

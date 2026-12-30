@@ -1499,3 +1499,13 @@ header .nav {
     width: 100%;
   }
 }
+
+.vehiclePolicy {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--accent);
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: var(--mist);
+  border-radius: 12px;
+}

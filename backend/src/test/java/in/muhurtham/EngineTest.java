@@ -83,4 +83,27 @@ class EngineTest {
       assertTrue(Math.abs(rahu - midnight - 60L * ref[7]) < 120);
     }
   }
+
+  @Test
+  void chennaiDrikScreenshotFebruary18() throws Exception {
+    var data = new JsonMapper().readValue(new File("../data/panchangam-2027.json"), Almanac.class);
+    var zone = ZoneId.of("Asia/Kolkata");
+    var date = LocalDate.of(2027, 2, 18);
+    var day = new CalendarEngine(data, 13.0827, 80.2707, zone, "drik").day(date);
+    long start = date.atStartOfDay(zone).toEpochSecond();
+    // Chennai screenshot uses 06:30 and 18:15. Preserve the geometric centre convention.
+    assertTrue(Math.abs(day.rise() - start - 390*60) < 300);
+    assertTrue(Math.abs(day.set() - start - 1095*60) < 300);
+    for (int[] sample : new int[][] {
+      {3,12,13,867}, {2,7,8,1265}, {5,3,4,1370}, {4,2,3,867}, {4,3,4,1491}
+    }) {
+      int k = sample[0];
+      var spans = day.spans();
+      int i = 1;
+      while (i < spans.size() && spans.get(i)[k] != sample[2]) i++;
+      assertTrue(i < spans.size());
+      assertEquals(sample[1], spans.get(i-1)[k]);
+      assertTrue(Math.abs(spans.get(i)[0] - start - sample[3]*60L) < 90);
+    }
+  }
 }
