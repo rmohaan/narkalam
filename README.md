@@ -32,6 +32,18 @@ Keep the writable data directory next to backend. The packaged Next.js export, l
 
 **Privacy and access.** Only the local machine can access the server by default. The layout adapts to mobile and tablet browsers. To test on a separate device on a trusted private network, stop the default server and double-click **Start Wi-Fi.command**. It prints the address to open on your phone and iPad and retains localhost access on the Mac. Keep the Mac awake. Press Control-C to stop both listeners. If the Mac changes address, restart the Wi-Fi launcher. For a manual launch, add `--muhurtham.wifi=<private-IPv4-address>` to the JAR command. This exposes an unauthenticated HTTP server to that network. Avoid public networks and port forwarding. For a shared deployment add access controls, TLS, storage limits and request limits first.
 
+## Compare dates and inspect exclusions
+
+**My search** preserves your selected filters. Three comparison views help explain differences between a published Yogam and a suitable event time.
+
+- **General** evaluates Subha Muhurtham for any occasion. It keeps the clock range, minimum duration, calculation method and enabled exclusion periods.
+- **Event-specific** requires the selected event’s Subha rules and all nonempty recommendations for Nakshatra, Tamil month, Horai, Nama Yogam, Tamil Yogam and Karana together. Marriage includes the Pada restriction. Both comparison searches leave personal filters in My search. The free-text Other occasion uses general rules.
+- **Special Yogams** displays sunrise-to-sunrise occurrences independently of event eligibility and search filters. The engine checks [Sarvartha Siddhi](https://www.prokerala.com/astrology/sarvartha-siddhi-yoga.html), [Amrita Siddhi](https://panchangtime.com/yoga/amrit-siddhi-yoga), Guru Pushya on Thursday, Ravi Pushya on Sunday and [Ravi Yoga](https://panchangtime.com/yoga/ravi-yoga/2026/10) using the inclusive distance from the solar star to the lunar star. These five combinations do not override restrictions.
+
+Select **Why was this date excluded?** and choose any 2027 date, even outside your search. Switch between the comparison rows to inspect the rules behind each result. Expand a rule to compare the allowed values with actual intervals. Partial means that the rule blocks some of the search window. The overlap list includes every simultaneous failure. Minimum duration applies after merging adjacent eligible intervals. Preferences only affect ranking.
+
+The daily panel shows the sunrise-based Panchangam. The search uses local calendar dates. The +1 marker means the next calendar day. Times in the daily panel omit seconds while search results round inward. Use the dated links to compare the same city on each site. The planner runs offline and does not send birth data to either site.
+
 ## How to interpret results
 
 These are traditional calendar matches. The Subha switch applies the selected event’s weekday and Tithi rules, nine whole-Yoga exclusions and Karana restrictions. Event stars, Tamil months, Horai, Lagna, Tamil Yoga, Pakshi and personal rules can be added separately. The alternate supplied preset changes recommended stars, Karanams and Nama Yogams. The free-text Other field labels a general search. It does not infer new rules. There is no medical scheduling preset.
@@ -57,11 +69,24 @@ For Chennai, the default 06:00–18:00 search with a 30-minute minimum returns 1
 - [9 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-09.html) and [13 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-13.html) illustrate the chosen Dur Muhurtham convention. Divide daylight and night separately into 15 parts. Tuesday uses the fourth daylight part and seventh night part. Saturday uses the third daylight part.
 - [2 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-02.html) illustrates Moolam’s additional Varjyam. Use [offsets 20 and 56](https://www.hinducalendar.today/tutorials/panchang-utilities/nakshatra-thyajyam) in sixtieths of the actual star duration, each lasting four sixtieths. A period crossing sunrise remains blocked on both sides.
 
+### Drik Panchang spot checks
+
+The two supplied pages opened for New Delhi. The comparison used 28.6139° N, 77.209° E and Asia/Kolkata. Times below show the app first and the publication second, with seconds truncated.
+
+| February 2027 | Sunrise | Sunset | Tithi change | Star change | Rahu begins |
+|---|---|---|---|---|---|
+| [11 February](https://www.drikpanchang.com/panchang/day-panchang.html?date=11/02/2027) | 07:06 / 07:03 | 18:04 / 18:08 | 03:18 / 03:18 +1 | 05:41 / 05:42 +1 | 13:57 / 13:59 |
+| [18 February](https://www.drikpanchang.com/panchang/day-panchang.html?date=18/02/2027) | 07:01 / 06:57 | 18:09 / 18:13 | 14:28 / 14:27 | 21:05 / 21:05 | 13:58 / 14:00 |
+
+The automated tests compare unrounded transitions against published minutes. Both solar boundaries differ by roughly four minutes. The geometric sunrise convention is retained for consistency with the Chennai comparison. Sunrise-derived exclusions can therefore differ too.
+
+Both Drik and Prokerala for [11 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-11.html) and [18 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-18.html) support Thursday Revati as Amirtha and Thursday Pushya as Siddha. On 18 February in Chennai, the general 15:53–18:00 window falls under Punarvasu. The marriage star list excludes it. Sarvartha Siddhi covers the solar day, while Amrita Siddhi, Guru Pushya and Ravi Yoga begin at the evening star change. The published comparisons cover these samples only.
+
 ## Files and development
 
 The app reads `data/panchangam-2027.json` via CalendarRepository. Chennai is precomputed in both modes. Other locations are generated for the year on first use and persisted under coordinates, zone, method and engine version. This stores coordinates on disk. One process owns the file. It writes through a validated temporary file with atomic replacement and one backup. More locations increase memory and file size. For separate testing set MUHURTHAM_FILE to an absolute copy of the JSON. Use a writable filesystem supporting atomic moves.
 
-Each location has 366 solar days including 31 December 2026 for pre-sunrise coverage. The span array fields in order are start, end, star, Tithi 1–30, Karana, Nama Yoga, solar month, Tamil Yoga, Horai, Gowri, exclusion mask, Vara, Pada, Pakshi schedule index, UTC offset seconds and Lagna. Mask bits 1, 2, 4, 8 and 16 represent Rahu, Yamagandam, Kuligai, Dur Muhurtham and Varjyam.
+Each location has 366 solar days including 31 December 2026 for pre-sunrise coverage. The span array fields in order are start, end, star, Tithi 1–30, Karana, Nama Yoga, solar month, Tamil Yoga, Horai, Gowri, exclusion mask, Vara, Pada, Pakshi schedule index, UTC offset seconds, Lagna and solar Nakshatra. The v1.4 startup upgrade rebuilds cached locations from v1.2 or v1.3 and keeps a backup. Mask bits 1, 2, 4, 8 and 16 represent Rahu, Yamagandam, Kuligai, Dur Muhurtham and Varjyam.
 
 For a clean build, stop the app, install Java 21+, Maven, Node 22.13+ or 24 and npm, then run `./build.sh`. The frontend uses Next.js, TypeScript, Tailwind, a local shadcn-style Button and Radix Dialog. The backend uses Spring Boot 4.0.3. For development run the packaged backend and `npm run dev` inside frontend, then visit port 3097. Run `mvn test` in backend and `npm test` in frontend with Chrome installed and the packaged app running. The optional offline ephemeris generator `node prepare.cjs --rebuild` in frontend rebuilds positions and clears cached locations. Back up the file and stop the app first. It is unnecessary for routine builds.
 

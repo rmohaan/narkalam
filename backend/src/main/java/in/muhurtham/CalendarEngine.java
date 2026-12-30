@@ -62,7 +62,7 @@ final class CalendarEngine {
     long end = data.start() + 3600L * (data.positions().length - 2);
     Long last = null;
     for (long t = data.start(); t < end; t += 3600) {
-      for (int k = 0; k < 5; k++) {
+      for (int k = 0; k < 6; k++) {
         int before = index(t, k);
         if (index(t + 3600, k) == before) continue;
         long a = t,
@@ -278,6 +278,7 @@ final class CalendarEngine {
         pak,
         time.getOffset().getTotalSeconds(),
         lagna(t),
+        index(t, 5) + 1, // Solar Nakshatra for Ravi Yoga
       });
       a = b;
     }

@@ -55,4 +55,32 @@ class EngineTest {
       }
     }
   }
+
+  // Drik Panchang, New Delhi. Dates after midnight belong to the same solar day.
+  @Test
+  void februaryDrikReference() throws Exception {
+    var data = new JsonMapper().readValue(new File("../data/panchangam-2027.json"), Almanac.class);
+    var zone = ZoneId.of("Asia/Kolkata");
+    var engine = new CalendarEngine(data, 28.6139, 77.209, zone, "drik");
+    for (var ref : new int[][] {
+      // date, rise, set, Tithi, Nakshatra, Karana, Yoga, Rahu begins (minutes from midnight)
+      {11, 423, 1088, 1638, 1782, 915, 1220, 839},
+      {18, 417, 1093, 867, 1265, 867, 1370, 840}
+    }) {
+      var date = LocalDate.of(2027, 2, ref[0]);
+      var d = engine.day(date);
+      long midnight = date.atStartOfDay(zone).toEpochSecond();
+      // The geometric solar centre differs from the published sunrise and sunset.
+      assertTrue(Math.abs(d.rise() - midnight - 60L * ref[1]) < 300);
+      assertTrue(Math.abs(d.set() - midnight - 60L * ref[2]) < 300);
+      int j = 3;
+      for (int key : new int[]{3, 2, 4, 5}) {
+        long first = d.spans().getFirst()[key];
+        long transition = d.spans().stream().filter(x -> x[key] != first).findFirst().orElseThrow()[0];
+        assertTrue(Math.abs(transition - midnight - 60L * ref[j++]) < 90);
+      }
+      long rahu = d.spans().stream().filter(x -> (x[10]&1)!=0).findFirst().orElseThrow()[0];
+      assertTrue(Math.abs(rahu - midnight - 60L * ref[7]) < 120);
+    }
+  }
 }

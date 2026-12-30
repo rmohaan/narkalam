@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "v1.3",
+  "engine": "v1.4",
   "rules": {
     "sources": {
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
@@ -31,7 +31,10 @@
       "travel": "https://rteks.io/muhurta.pdf#page=39",
       "garden": "https://rteks.io/muhurta.pdf#page=36",
       "vakya": "https://files.sciengine.com/gridfs/1720197452725747712/CompletePDFofIssue.pdf#page=101",
-      "february": "https://www.prokerala.com/astrology/tamil-panchangam/2027-february-09.html"
+      "february": "https://www.prokerala.com/astrology/tamil-panchangam/2027-february-09.html",
+      "sarvartha": "https://www.prokerala.com/astrology/sarvartha-siddhi-yoga.html",
+      "amrita": "https://panchangtime.com/yoga/amrit-siddhi-yoga",
+      "ravi": "https://panchangtime.com/yoga/ravi-yoga/2026/10"
     },
     "gow": [
       [
@@ -213,9 +216,9 @@
       [
         1,
         7,
-        8,
         10,
-        15
+        15,
+        27
       ],
       [
         1,
@@ -1133,6 +1136,75 @@
     ],
     "extraVarjyam": {
       "19": [
+        20
+      ]
+    },
+    "special": {
+      "sarvartha": [
+        [
+          13,
+          19,
+          12,
+          21,
+          26,
+          8,
+          9
+        ],
+        [
+          22,
+          4,
+          5,
+          8,
+          17
+        ],
+        [
+          1,
+          26,
+          3,
+          9
+        ],
+        [
+          4,
+          17,
+          13,
+          3,
+          5
+        ],
+        [
+          27,
+          17,
+          1,
+          7,
+          8
+        ],
+        [
+          27,
+          17,
+          1,
+          7,
+          22
+        ],
+        [
+          22,
+          4,
+          15
+        ]
+      ],
+      "amrita": [
+        13,
+        5,
+        1,
+        17,
+        8,
+        27,
+        4
+      ],
+      "ravi": [
+        4,
+        6,
+        9,
+        10,
+        13,
         20
       ]
     }

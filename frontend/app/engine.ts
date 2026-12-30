@@ -71,8 +71,12 @@ export function suggestions(
     // Keep the source event lists intact. Apply the app's stricter Subha policy
     // consistently to both suggestions and the actual interval checks.
     day: f.subha
-      ? (e.day.length ? e.day : event === 11 ? [0, 1, 3, 4, 5] : [1, 3, 4, 5])
-          .filter((d: number) => d !== 2 && d !== 6)
+      ? (e.day.length
+          ? e.day
+          : event === 11
+            ? [0, 1, 3, 4, 5]
+            : [1, 3, 4, 5]
+        ).filter((d: number) => d !== 2 && d !== 6)
       : e.day,
     month: e.month,
     tithi: e.tithi,
@@ -133,6 +137,12 @@ export function values(
           ),
   };
 }
+export type Trace = {
+  start: number;
+  end: number;
+  span: number[];
+  failed: string[];
+};
 export function matches(
   days: Day[],
   f: Filters,
@@ -140,6 +150,7 @@ export function matches(
   event: number,
   zone: string,
   city: string,
+  trace?: Trace[],
 ) {
   const recommended = suggestions(r, event, f);
   const failures: Record<string, number> = {};
@@ -150,51 +161,52 @@ export function matches(
   const selected = Object.entries(f.selected).filter(([, a]) => a.length);
   const tara = (birth: number, star: number) =>
     [0, 2, 4, 6, 8].includes((((star - birth + 27) % 27) + 1) % 9);
-  function why(s: number[], weekday: number) {
+  function why(s: number[], weekday: number, failed?: string[]) {
     const v = values(s, f, r);
-    if (s[10] & f.block) return "block";
+    let first = "";
+    function fail(key: string, detail = key) {
+      if (!first) first = key;
+      failed?.push(detail);
+    }
+    if (s[10] & f.block) {
+      if (!failed) return "block";
+      for (let i = 0; i < 5; i++)
+        if (s[10] & f.block & (1 << i)) fail("block", "block" + i);
+    }
     if (f.subha) {
-      // A preceding Vara can span midnight, but cannot authorize a blocked
-      // local calendar date. Conversely a blocked Vara lasts until sunrise.
-      if (!recommended.day.includes(weekday) || !recommended.day.includes(v.day))
-        return "day";
+      if (!recommended.day.includes(weekday)) fail("day", "civil");
+      if (!recommended.day.includes(v.day)) fail("day", "vara");
       if (
         recommended.tithi.length
           ? !recommended.tithi.includes(v.tithi)
           : [4, 9, 14].includes(v.tithi) || s[3] === 30
       )
-        return "tithi";
-      if (!goodYoga.includes(v.yoga)) return "yoga";
-      if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom))
-        return "kar";
+        fail("tithi");
+      if (!goodYoga.includes(v.yoga)) fail("yoga");
+      if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom)) fail("kar");
     }
     const moonSign = Math.floor(((v.star - 1) * 4 + s[12] - 1) / 9) + 1;
     const house = ((moonSign - f.rasi + 12) % 12) + 1;
-    if (
-      f.rasi &&
-      ((f.ashtama && house === 8) ||
-        (f.chandra && ![1, 3, 6, 7, 10, 11].includes(house)))
-    )
-      return "chandra";
-    if (
-      f.personal &&
-      (!tara(f.birth, v.star) || (f.second && !tara(f.second, v.star)))
-    )
-      return "personal";
+    if (f.rasi && f.ashtama && house === 8) fail("chandra", "ashtama");
+    if (f.rasi && f.chandra && ![1, 3, 6, 7, 10, 11].includes(house))
+      fail("chandra");
+    if (f.personal && !tara(f.birth, v.star)) fail("personal");
+    if (f.personal && f.second && !tara(f.second, v.star))
+      fail("personal", "second");
     if (
       f.quarter &&
       (([10, 19].includes(v.star) && s[12] === 1) ||
         (v.star === 27 && s[12] === 4))
     )
-      return "star";
-    if (f.selected.rasi?.length && !v.rasi) return "rasi";
+      fail("star", "quarter");
     for (const [key, set] of selected)
       if (
-        !f.prefer?.[key] &&
-        set.includes(key === "day" ? weekday : v[key]) === !!f.omit[key]
+        (key === "rasi" && !v.rasi) ||
+        (!f.prefer?.[key] &&
+          set.includes(key === "day" ? weekday : v[key]) === !!f.omit[key])
       )
-        return key;
-    return "";
+        fail(key, "filter-" + key);
+    return first;
   }
   for (let i = 1; i < days.length; i++) {
     const day = days[i],
@@ -212,7 +224,9 @@ export function matches(
         const a = Math.max(s[0], base + lo * 60),
           b = Math.min(s[1], base + hi * 60);
         if (b <= a) continue;
-        const reason = why(s, weekday);
+        const failed = trace ? ([] as string[]) : undefined;
+        const reason = why(s, weekday, failed);
+        if (trace && failed) trace.push({ start: a, end: b, span: s, failed });
         if (reason) {
           failures[reason] = (failures[reason] || 0) + b - a;
           continue;
@@ -227,9 +241,22 @@ export function matches(
     const valid = times.filter(
       (t) => Math.floor(t.end / 60) - Math.ceil(t.start / 60) >= f.min,
     );
+    if (trace)
+      for (const w of times)
+        if (!valid.includes(w))
+          for (const x of trace)
+            if (x.start >= w.start && x.end <= w.end) x.failed.push("min");
     if (valid.length !== times.length) failures.min = (failures.min || 0) + 1;
     if (valid.length)
-      rows.push({ ruleVersion: 2, day, times: valid, city, zone, event, settings: f });
+      rows.push({
+        ruleVersion: 3,
+        day,
+        times: valid,
+        city,
+        zone,
+        event,
+        settings: f,
+      });
   }
   const preferences = selected.filter(([k]) => f.prefer?.[k]);
   if (preferences.length) {

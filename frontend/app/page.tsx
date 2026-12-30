@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
+import { Inspector } from "./inspector";
+import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
@@ -254,12 +256,43 @@ export default function Page() {
       });
     return () => ac.abort();
   }, [query, retry, f.method]);
+  const [mode, setMode] = useState(0),
+    [checkDate, setCheckDate] = useState("");
+  const modes = [
+    t("My search", "என் தேடல்"),
+    t("General", "பொது"),
+    t("Event-specific", "நிகழ்வு"),
+    t("Special Yogams", "சிறப்பு யோகங்கள்"),
+  ];
+  function inspect(d: string) {
+    setCheckDate(d);
+    M("inspect");
+  }
+  const yogamDays = useMemo(
+    () =>
+      mode === 3 && r
+        ? days
+            .slice(1)
+            .map((day) => ({ day, periods: special(day, r) }))
+            .filter((x) => x.periods.length)
+        : [],
+    [days, r, mode],
+  );
   const { rows, failures, missing } = useMemo(
     () =>
       r
-        ? matches(days, f, r, query.event, query.city[3], query.city[0])
+        ? matches(
+            days,
+            mode === 1 || mode === 2
+              ? profile(f, r, mode === 1 ? 0 : query.event)
+              : f,
+            r,
+            mode === 1 ? 0 : query.event,
+            query.city[3],
+            query.city[0],
+          )
         : { rows: [], failures: {}, missing: 0 },
-    [days, f, r, query],
+    [days, f, r, query, mode],
   );
   const list = sort
     ? [...rows].sort(
@@ -270,6 +303,7 @@ export default function Page() {
     : rows;
   const rec = r ? suggestions(r, query.event, f) : {};
   function patch(x: Partial<Filters>) {
+    setMode(0);
     F({ ...f, ...x });
     C(8);
   }
@@ -402,6 +436,7 @@ export default function Page() {
           </strong>
           <button
             onClick={() => {
+              setMode(0);
               F({ ...defaults, method: f.method });
               C(8);
             }}
@@ -416,7 +451,10 @@ export default function Page() {
             change={() => patch({ subha: !f.subha })}
           />
           <button className="help" onClick={() => M("info")}>
-            {f.subha ? t("Tue & Sat excluded", "செவ்வாய், சனி விலக்கு") : t("How this works", "விளக்கம்")} <Info size={13} />
+            {f.subha
+              ? t("Tue & Sat excluded", "செவ்வாய், சனி விலக்கு")
+              : t("How this works", "விளக்கம்")}{" "}
+            <Info size={13} />
           </button>
         </div>
         {menu(
@@ -580,8 +618,13 @@ export default function Page() {
               <i />
               {option("month", mo)}
             </span>
-            {modal === "saved" && row.ruleVersion !== 2 && (
-              <small>{t("Earlier rules · search again to verify", "பழைய விதிகள் · மீண்டும் தேடவும்")}</small>
+            {modal === "saved" && row.ruleVersion !== 3 && (
+              <small>
+                {t(
+                  "Earlier rules · search again to verify",
+                  "பழைய விதிகள் · மீண்டும் தேடவும்",
+                )}
+              </small>
             )}
             {modal === "saved" && (
               <small>
@@ -643,7 +686,9 @@ export default function Page() {
           <blockquote className="kural" lang="ta">
             <div>
               <span>பருவத்தோ டொட்ட ஒழுகல் திருவினைத்</span>
-              <span>தீராமை ஆர்க்குங் கயிறு <cite>— வள்ளுவம் 482</cite></span>
+              <span>
+                தீராமை ஆர்க்குங் கயிறு <cite>— வள்ளுவம் 482</cite>
+              </span>
             </div>
           </blockquote>
           <div className="tools">
@@ -713,13 +758,8 @@ export default function Page() {
             disabled={busy}
             onClick={() => {
               if (draft.event !== query.event || pendingEvent) {
-                const pref = suggestions(r, draft.event, f);
                 const selected = pendingEvent
-                  ? Object.fromEntries(
-                      ["star", "month", "hora", "yoga", "tamil", "kar"]
-                        .filter((k) => pref[k].length)
-                        .map((k) => [k, pref[k]]),
-                    )
+                  ? eventSelection(r, draft.event, f)
                   : {};
                 patch({
                   selected,
@@ -731,6 +771,7 @@ export default function Page() {
                 auto(false);
                 setPending(false);
               }
+              setMode(0);
               Q({ ...draft });
               setTimeout(
                 () =>
@@ -752,8 +793,18 @@ export default function Page() {
             <div className="resHead">
               <div>
                 <h2>
-                  {f.subha ? t("Auspicious dates", "சுப தினங்கள்") : t("Matching dates", "பொருந்தும் நாட்கள்")}{" "}
-                  {!busy && !error && <span>{list.length}</span>}
+                  {mode === 3
+                    ? modes[3]
+                    : mode === 1
+                      ? t("General Subha Muhurtham", "பொது சுப முகூர்த்தம்")
+                      : mode === 2
+                        ? t("Event-specific Muhurtham", "நிகழ்வு முகூர்த்தம்")
+                        : f.subha
+                          ? t("Auspicious dates", "சுப தினங்கள்")
+                          : t("Matching dates", "பொருந்தும் நாட்கள்")}{" "}
+                  {!busy && !error && (
+                    <span>{mode === 3 ? yogamDays.length : list.length}</span>
+                  )}
                 </h2>
                 <p>
                   {query.city[0]} · {short(query.from, query.to)} ·{" "}
@@ -774,7 +825,11 @@ export default function Page() {
                   <SlidersHorizontal size={17} />
                   {t("Filters", "வடிகட்டி")} ({filterCount})
                 </button>
-                <button className="sort" onClick={() => sortBy(!sort)}>
+                <button
+                  hidden={mode === 3}
+                  className="sort"
+                  onClick={() => sortBy(!sort)}
+                >
                   <ArrowUpDown size={16} />
                   {sort
                     ? t("Longest first", "நீண்ட நேரம்")
@@ -786,6 +841,63 @@ export default function Page() {
                 </button>
               </div>
             </div>
+            {r && !busy && !error && (
+              <div className="classBar">
+                <div className="views">
+                  {modes.map((label, j) => (
+                    <button
+                      key={j}
+                      aria-pressed={mode === j}
+                      onClick={() => {
+                        if (j === 2 && !query.event) {
+                          open("compareEvent");
+                          return;
+                        }
+                        setMode(j);
+                        C(8);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {mode !== 0 && (
+                  <p>
+                    {mode === 1
+                      ? t(
+                          "General rules use your hours, minimum duration and excluded periods. Personal filters stay in My search.",
+                          "பொது விதிகள், நேர வரம்பு, குறைந்தபட்ச நேரம் மற்றும் விலக்குகள் மட்டும்.",
+                        )
+                      : mode === 2
+                        ? t(
+                            "All suggested event filters are required. Personal filters stay in My search.",
+                            "நிகழ்வுக்கான பரிந்துரைகள் அனைத்தும் கட்டாயம்.",
+                          )
+                        : t(
+                            "Sunrise to next sunrise (+1). These combinations are independent of search filters and do not guarantee a suitable event time.",
+                            "உதயம் முதல் அடுத்த உதயம் வரை (+1). சிறப்பு யோகங்கள் மட்டும் நிகழ்வுக்கு உகந்த நேரத்தை உறுதி செய்யாது.",
+                          )}
+                  </p>
+                )}
+                <button
+                  className="whyDate"
+                  onClick={() =>
+                    inspect(
+                      days
+                        .slice(1)
+                        .find((d) => !rows.some((x) => x.day.date === d.date))
+                        ?.date || query.from,
+                    )
+                  }
+                >
+                  <Search size={15} />
+                  {t(
+                    "Why was this date excluded?",
+                    "இந்தத் தேதி ஏன் விலக்கப்பட்டது?",
+                  )}
+                </button>
+              </div>
+            )}
             {missing > 0 && !busy && (
               <p className="note">
                 {missing}{" "}
@@ -795,7 +907,54 @@ export default function Page() {
                 )}
               </p>
             )}
-            {f.selected.pak?.length > 0 && bird < 0 ? (
+            {mode === 3 && !busy && !error ? (
+              <>
+                {!yogamDays.length && (
+                  <p>
+                    {t(
+                      "No special Yogams in this range.",
+                      "இந்தக் காலத்தில் சிறப்பு யோகங்கள் இல்லை.",
+                    )}
+                  </p>
+                )}
+                {yogamDays.slice(0, count).map(({ day, periods }) => (
+                  <button
+                    key={day.date}
+                    className="yogamCard"
+                    onClick={() => inspect(day.date)}
+                  >
+                    <strong>{when(day.date, { dateStyle: "full" })} ›</strong>
+                    {periods.map((x) => (
+                      <span key={x.kind + "-" + x.start}>
+                        {yogamNames[x.kind][+ta]}
+                        <b>
+                          {[x.start, x.end]
+                            .map(
+                              (u) =>
+                                fmt(u, query.city[3]) +
+                                (new Date((u + day.spans.at(-1)![14]) * 1000)
+                                  .toISOString()
+                                  .slice(0, 10) > day.date
+                                  ? " +1"
+                                  : ""),
+                            )
+                            .join(" – ")}
+                        </b>
+                      </span>
+                    ))}
+                  </button>
+                ))}
+                {count < yogamDays.length && (
+                  <Button
+                    className="more"
+                    variant="outline"
+                    onClick={() => C(count + 12)}
+                  >
+                    {t("Show more dates", "மேலும் நாட்கள்")}
+                  </Button>
+                )}
+              </>
+            ) : mode === 0 && f.selected.pak?.length > 0 && bird < 0 ? (
               <div className="empty">
                 <Button onClick={() => choose("pak")}>
                   {t("Choose your Pakshi", "பட்சி தேர்வு")}
@@ -828,9 +987,10 @@ export default function Page() {
                     .join(", ")}
                 </p>
                 <Button
-                  onClick={() =>
-                    F({ ...defaults, method: f.method })
-                  }
+                  onClick={() => {
+                    setMode(0);
+                    F({ ...defaults, method: f.method });
+                  }}
                 >
                   {t("Reset filters", "மீட்டமை")}
                 </Button>
@@ -861,6 +1021,22 @@ export default function Page() {
           </span>
         </footer>
       </main>
+      {modal === "inspect" && (
+        <Popup title={t("Check a date", "தேதி விவரம்")} close={close}>
+          <Inspector
+            ta={ta}
+            initial={checkDate}
+            days={days}
+            city={query.city}
+            event={query.event}
+            f={f}
+            r={r}
+            labels={labels}
+            method={methodName(f.method)}
+            startMode={mode}
+          />
+        </Popup>
+      )}
       {modal === "filters" && (
         <Popup title={t("Refine dates", "வடிகட்டிகள்")} close={all}>
           {filters()}
@@ -1086,18 +1262,20 @@ export default function Page() {
           )}
         </Popup>
       )}
-      {modal === "event" && (
+      {(modal === "event" || modal === "compareEvent") && (
         <Popup title={t("Choose an occasion", "நிகழ்வு தேர்வு")} close={close}>
           <div className="occasions">
-            {r?.events.map((e: any) => (
-              <button
-                key={e.id}
-                className={temp.event === e.id ? "active" : ""}
-                onClick={() => T({ ...temp, event: e.id, reason: "" })}
-              >
-                {title(e.id)}
-              </button>
-            ))}
+            {r?.events
+              .filter((e: any) => modal !== "compareEvent" || e.id !== 0)
+              .map((e: any) => (
+                <button
+                  key={e.id}
+                  className={temp.event === e.id ? "active" : ""}
+                  onClick={() => T({ ...temp, event: e.id, reason: "" })}
+                >
+                  {title(e.id)}
+                </button>
+              ))}
           </div>
           {temp.event === 13 && (
             <input
@@ -1107,7 +1285,10 @@ export default function Page() {
               onChange={(e) => T({ ...temp, reason: e.target.value })}
             />
           )}
-          <div className="eventApply">
+          <div
+            className="eventApply"
+            style={modal === "compareEvent" ? { display: "none" } : undefined}
+          >
             <Toggle
               label={t("Include suggested filters", "பரிந்துரைகளைச் சேர்")}
               on={applyEvent}
@@ -1135,8 +1316,24 @@ export default function Page() {
           </p>
           <Button
             className="wide"
+            disabled={modal === "compareEvent" && !temp.event}
             onClick={() => {
               D(temp);
+              if (modal === "compareEvent") {
+                patch({
+                  selected: {},
+                  omit: {},
+                  prefer: {},
+                  quarter: false,
+                  second: 0,
+                });
+                setPending(false);
+                auto(false);
+                Q({ ...temp });
+                setMode(2);
+                close();
+                return;
+              }
               setPending(applyEvent);
               close();
             }}
@@ -1424,6 +1621,15 @@ export default function Page() {
             {detail.city} · {detail.zone} · {title(detail.event)} ·{" "}
             {methodName(detail.settings.method)}
           </p>
+          {days.includes(detail.day) && (
+            <button
+              className="whyDate"
+              onClick={() => inspect(detail.day.date)}
+            >
+              {t("Compare rules and Yogams", "விதிகள் மற்றும் யோகங்களை ஒப்பிடுக")}{" "}
+              <ChevronRight size={15} />
+            </button>
+          )}
           <div className="sunGrid">
             {[
               t("Previous sunrise", "முந்தைய உதயம்"),
@@ -1466,7 +1672,14 @@ export default function Page() {
             </p>
           )}
           <div className="explain">
-            <b>{detail.ruleVersion === 2 ? t("Why this date matches", "தேர்வுக்கான காரணம்") : t("Saved under earlier rules. Search again before using this time.", "பழைய விதிகளில் சேமித்தது. மீண்டும் தேடவும்.")}</b>
+            <b>
+              {detail.ruleVersion === 3
+                ? t("Why this date matches", "தேர்வுக்கான காரணம்")
+                : t(
+                    "Saved under earlier rules. Search again before using this time.",
+                    "பழைய விதிகளில் சேமித்தது. மீண்டும் தேடவும்.",
+                  )}
+            </b>
             <p>
               {[
                 detail.settings.subha

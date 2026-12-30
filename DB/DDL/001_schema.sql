@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS solar_day (
 );
 CREATE TABLE IF NOT EXISTS period (
  location_id text, civil_date date, starts timestamptz, ends timestamptz NOT NULL,
- factors jsonb NOT NULL CHECK(jsonb_array_length(factors)=16),
+ factors jsonb NOT NULL CHECK(jsonb_array_length(factors) IN (16,17)),
  star smallint GENERATED ALWAYS AS ((factors->>2)::smallint) STORED,
  exclusions smallint GENERATED ALWAYS AS ((factors->>10)::smallint) STORED,
  PRIMARY KEY(location_id,civil_date,starts), CHECK(ends>starts),
