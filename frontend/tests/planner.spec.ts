@@ -8,8 +8,8 @@ for (const width of [1440, 1024, 820, 768, 390, 320]) {
     await expect(page.locator("article").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const brand = page.locator("header .brand");
-    await expect(brand).toHaveText("Narkalam");
-    await expect(page).toHaveTitle("Narkalam · Tamil Panchangam 2027");
+    await expect(brand).toHaveText("Muhurtham");
+    await expect(page).toHaveTitle("Muhurtham · Tamil Panchangam 2027");
     const verse = page.locator("header blockquote");
     await expect(verse).toContainText("பருவத்தோ டொட்ட ஒழுகல் திருவினைத்");
     await expect(verse).toContainText("தீராமை ஆர்க்குங் கயிறு");
@@ -43,8 +43,8 @@ for (const width of [1440, 1024, 820, 768, 390, 320]) {
       await expect(page).toHaveTitle("நற்காலம் · தமிழ் பஞ்சாங்கம் 2027");
       await expect(brand).toHaveText("நற்காலம்");
       await page.getByRole("button", { name: "English" }).click();
-      await expect(page).toHaveTitle("Narkalam · Tamil Panchangam 2027");
-      await expect(brand).toHaveText("Narkalam");
+      await expect(page).toHaveTitle("Muhurtham · Tamil Panchangam 2027");
+      await expect(brand).toHaveText("Muhurtham");
     }
     expect(issues).toEqual([]);
   });

@@ -75,17 +75,22 @@ final class CalendarEngine {
         boundaries.add(b);
         if (k == 0) {
           if (last != null) {
-            int offset = rules.get("varj").get(before).asInt();
-            long x = last + round(((b - last) * offset) / 60.),
-              y = last + round(((b - last) * (offset + 4)) / 60.);
-            boundaries.add(x);
-            boundaries.add(y);
-            voids.put(x, y);
+            addVarjyam(last, b, rules.get("varj").get(before).asInt());
+            for (var offset : rules.path("extraVarjyam").path(String.valueOf(before + 1)))
+              addVarjyam(last, b, offset.asInt());
           }
           last = b;
         }
       }
     }
+  }
+
+  private void addVarjyam(long start, long end, int offset) {
+    long x = point(start, end, offset, 60);
+    long y = point(start, end, offset + 4, 60);
+    boundaries.add(x);
+    boundaries.add(y);
+    voids.put(x, y);
   }
 
   double angle(long t, int k) {

@@ -76,6 +76,7 @@ const start = {
 };
 const id = (r: Match) =>
   [
+    r.ruleVersion ?? 1,
     r.day.date,
     r.city,
     r.zone,
@@ -415,7 +416,7 @@ export default function Page() {
             change={() => patch({ subha: !f.subha })}
           />
           <button className="help" onClick={() => M("info")}>
-            {t("How this works", "விளக்கம்")} <Info size={13} />
+            {f.subha ? t("Tue & Sat excluded", "செவ்வாய், சனி விலக்கு") : t("How this works", "விளக்கம்")} <Info size={13} />
           </button>
         </div>
         {menu(
@@ -579,6 +580,9 @@ export default function Page() {
               <i />
               {option("month", mo)}
             </span>
+            {modal === "saved" && row.ruleVersion !== 2 && (
+              <small>{t("Earlier rules · search again to verify", "பழைய விதிகள் · மீண்டும் தேடவும்")}</small>
+            )}
             {modal === "saved" && (
               <small>
                 {row.city} · {title(row.event)}
@@ -748,7 +752,7 @@ export default function Page() {
             <div className="resHead">
               <div>
                 <h2>
-                  {t("Auspicious dates", "சுப தினங்கள்")}{" "}
+                  {f.subha ? t("Auspicious dates", "சுப தினங்கள்") : t("Matching dates", "பொருந்தும் நாட்கள்")}{" "}
                   {!busy && !error && <span>{list.length}</span>}
                 </h2>
                 <p>
@@ -825,7 +829,7 @@ export default function Page() {
                 </p>
                 <Button
                   onClick={() =>
-                    F({ ...defaults, method: f.method, subha: false })
+                    F({ ...defaults, method: f.method })
                   }
                 >
                   {t("Reset filters", "மீட்டமை")}
@@ -1355,8 +1359,8 @@ export default function Page() {
           </p>
           <p>
             {t(
-              "Subha Muhurtham checks weekday, Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
-              "சுப முகூர்த்தம் கிழமை, திதி, யோகம், கரணம் பார்க்கிறது. நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
+              "Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
+              "சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
             )}
           </p>
           {r && (
@@ -1462,7 +1466,7 @@ export default function Page() {
             </p>
           )}
           <div className="explain">
-            <b>{t("Why this date matches", "தேர்வுக்கான காரணம்")}</b>
+            <b>{detail.ruleVersion === 2 ? t("Why this date matches", "தேர்வுக்கான காரணம்") : t("Saved under earlier rules. Search again before using this time.", "பழைய விதிகளில் சேமித்தது. மீண்டும் தேடவும்.")}</b>
             <p>
               {[
                 detail.settings.subha

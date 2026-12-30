@@ -1,4 +1,4 @@
-# Narkalam (நற்காலம்) · Moving a v1 snapshot to PostgreSQL
+# Muhurtham (நற்காலம்) · Moving a v1 snapshot to PostgreSQL
 
 The application runs without PostgreSQL. The scripts target PostgreSQL 15+ and psql. Run them against a new, backed-up target database with permission to create the muhurtham schema. Keep the source file and its checksum with the deployment record.
 
@@ -14,7 +14,7 @@ The application runs without PostgreSQL. The scripts target PostgreSQL 15+ and p
 - migration/003_import.sql maps epoch seconds to timestamptz and upserts by the natural keys. A zero solar time means unavailable.
 - migration/004_verify.sql checks rows against the file in both directions for imported periods, validates solar boundaries, counts and interval continuity. A failed assertion stops psql and rolls the transaction back.
 
-The scripts target the v1.2 engine layout. An altered earlier development schema is not an upgrade target. Do not mix incompatible engine revisions under the same key. These scripts do not delete existing data or install a database driver in v1.
+The scripts target the shared v1.2 and v1.3 engine layout. An altered earlier development schema is not an upgrade target. Do not mix incompatible engine revisions under the same key. These scripts do not delete existing data or install a database driver in v1.
 
 ## Rollback
 

@@ -8,6 +8,7 @@ export type Day = {
 };
 export type WindowTime = { start: number; end: number; parts: number[][] };
 export type Match = {
+  ruleVersion?: number;
   day: Day;
   times: WindowTime[];
   zone: string;
@@ -67,7 +68,12 @@ export function suggestions(
   const e = r.events[event];
   return {
     star: f.custom ? r.supplied[event] : e.star,
-    day: e.day,
+    // Keep the source event lists intact. Apply the app's stricter Subha policy
+    // consistently to both suggestions and the actual interval checks.
+    day: f.subha
+      ? (e.day.length ? e.day : event === 11 ? [0, 1, 3, 4, 5] : [1, 3, 4, 5])
+          .filter((d: number) => d !== 2 && d !== 6)
+      : e.day,
     month: e.month,
     tithi: e.tithi,
     hora: e.hora,
@@ -148,13 +154,9 @@ export function matches(
     const v = values(s, f, r);
     if (s[10] & f.block) return "block";
     if (f.subha) {
-      if (
-        ![1, 3, 4, 5].includes(v.day) &&
-        !recommended.day.length &&
-        ![4, 5, 6, 7, 11].includes(event)
-      )
-        return "day";
-      if (recommended.day.length && !recommended.day.includes(v.day))
+      // A preceding Vara can span midnight, but cannot authorize a blocked
+      // local calendar date. Conversely a blocked Vara lasts until sunrise.
+      if (!recommended.day.includes(weekday) || !recommended.day.includes(v.day))
         return "day";
       if (
         recommended.tithi.length
@@ -197,6 +199,7 @@ export function matches(
   for (let i = 1; i < days.length; i++) {
     const day = days[i],
       mid = Date.parse(day.date + "T00:00:00Z") / 1000;
+    const weekday = new Date(mid * 1000).getUTCDay();
     const times: WindowTime[] = [];
     for (const s of [...days[i - 1].spans, ...day.spans]) {
       const base = mid - s[14];
@@ -209,7 +212,7 @@ export function matches(
         const a = Math.max(s[0], base + lo * 60),
           b = Math.min(s[1], base + hi * 60);
         if (b <= a) continue;
-        const reason = why(s, new Date(mid * 1000).getUTCDay());
+        const reason = why(s, weekday);
         if (reason) {
           failures[reason] = (failures[reason] || 0) + b - a;
           continue;
@@ -226,7 +229,7 @@ export function matches(
     );
     if (valid.length !== times.length) failures.min = (failures.min || 0) + 1;
     if (valid.length)
-      rows.push({ day, times: valid, city, zone, event, settings: f });
+      rows.push({ ruleVersion: 2, day, times: valid, city, zone, event, settings: f });
   }
   const preferences = selected.filter(([k]) => f.prefer?.[k]);
   if (preferences.length) {

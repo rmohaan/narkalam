@@ -36,10 +36,29 @@ class FileStore implements CalendarRepository {
 
   FileStore() throws IOException {
     data = mapper.readValue(path.toFile(), Almanac.class);
+    if (data.schema() == 1 && "v1.2".equals(data.engine())) {
+      // Recompute cached locations from their coordinates. Preserve the old
+      // snapshot until the complete replacement passes serialization checks.
+      try (var stream = FileStore.class.getResourceAsStream("/rules.json")) {
+        var current = mapper.readTree(Objects.requireNonNull(stream)).get("rules");
+        var rules = (tools.jackson.databind.node.ObjectNode) data.rules().deepCopy();
+        if (rules.get("sources") instanceof tools.jackson.databind.node.ObjectNode sources)
+          sources.set("february", current.get("sources").get("february"));
+        rules.set("dur", current.get("dur"));
+        rules.set("extraVarjyam", current.get("extraVarjyam"));
+        var locations = new ArrayList<Place>();
+        var updated = new Almanac(1, "v1.3", rules, data.start(), data.positions(), locations);
+        for (var p : data.locations()) {
+          var engine = new CalendarEngine(updated, p.latitude(), p.longitude(), ZoneId.of(p.zone()), p.method());
+          locations.add(engine.year(p.id().replaceFirst("_v1[.]2$", "_v1.3")));
+        }
+        persist(updated);
+      }
+    }
     if (
       data.schema() != 1 ||
       data.positions().length < 9000 ||
-      !data.engine().equals("v1.2")
+      !data.engine().equals("v1.3")
     ) throw new IOException("Incompatible almanac");
     for (String m : List.of("drik", "vakya"))
       load(13.0827, 80.2707, "Asia/Kolkata", m);
@@ -82,6 +101,11 @@ class FileStore implements CalendarRepository {
       data.positions(),
       List.copyOf(list)
     );
+    persist(updated);
+    return place;
+  }
+
+  private void persist(Almanac updated) throws IOException {
     var tmp = Files.createTempFile(path.getParent(), "calendar", ".tmp");
     try {
       mapper.writeValue(tmp.toFile(), updated);
@@ -101,7 +125,6 @@ class FileStore implements CalendarRepository {
     } finally {
       Files.deleteIfExists(tmp);
     }
-    return place;
   }
 }
 

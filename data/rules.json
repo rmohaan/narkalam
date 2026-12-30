@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "v1.2",
+  "engine": "v1.3",
   "rules": {
     "sources": {
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
@@ -30,7 +30,8 @@
       "child": "https://rteks.io/muhurta.pdf#page=15",
       "travel": "https://rteks.io/muhurta.pdf#page=39",
       "garden": "https://rteks.io/muhurta.pdf#page=36",
-      "vakya": "https://files.sciengine.com/gridfs/1720197452725747712/CompletePDFofIssue.pdf#page=101"
+      "vakya": "https://files.sciengine.com/gridfs/1720197452725747712/CompletePDFofIssue.pdf#page=101",
+      "february": "https://www.prokerala.com/astrology/tamil-panchangam/2027-february-09.html"
     },
     "gow": [
       [
@@ -349,7 +350,7 @@
       ],
       [
         3,
-        19
+        21
       ],
       [
         7
@@ -363,8 +364,7 @@
         8
       ],
       [
-        0,
-        1
+        2
       ]
     ],
     "events": [
@@ -1130,6 +1130,11 @@
         "0214313240",
         "1430201324"
       ]
-    ]
+    ],
+    "extraVarjyam": {
+      "19": [
+        20
+      ]
+    }
   }
 }

@@ -1,4 +1,4 @@
-# Narkalam (நற்காலம்) · Tamil Panchangam 2027
+# Muhurtham (நற்காலம்) · Tamil Panchangam 2027
 
 **நற்காலம்** — 2027 ஆம் ஆண்டில் உங்கள் சுப நிகழ்வுகளுக்கான நல்ல நேரத்தைத் தமிழிலும் ஆங்கிலத்திலும் தேடிச் சேமிக்கலாம்.
 
@@ -11,7 +11,7 @@ Use Java 21+, Maven, Node 22.13+ or 24 and npm. Run `./build.sh` once after clon
 
 ## Open the app
 
-On macOS, double-click **Start Narkalam.command** in the extracted folder. Java 21 or newer is required. This starts a local server and opens [the planner](http://127.0.0.1:8097/). Press Control-C in the launcher terminal to stop it. If it is already running, the launcher opens the existing instance.
+On macOS, double-click **Start Muhurtham.command** in the extracted folder. Java 21 or newer is required. This starts a local server and opens [the planner](http://127.0.0.1:8097/). Press Control-C in the launcher terminal to stop it. If it is already running, the launcher opens the existing instance.
 
 For manual startup, open a terminal in the project directory and run the following commands.
 
@@ -28,7 +28,7 @@ Keep the writable data directory next to backend. The packaged Next.js export, l
 2. Choose the event location. For other cities enter latitude, longitude and the IANA time zone. Use negative longitudes west of Greenwich. Confirm that coordinates and time zone agree.
 3. Choose an occasion or leave it open. Include suggested filters makes the listed recommendations mandatory. Select Find times. Tap the method under the result count to switch calendars.
 4. Select Filters on small screens. Expand Panchangam for individual inclusion, exclusion and preference controls. A gold star marks a suggestion. Prefer ranks dates by accumulated matching minutes, with one contribution per preference. Longer matches can outrank shorter ones. Longest first overrides this ranking. Disable Subha Muhurtham to use only your explicit filters.
-5. Open a date and expand a time window to inspect the contributing values and transitions. Day cards summarize the first window. Bookmark a date to keep a snapshot in that browser. Choose தமிழ் to see நற்காலம் in the header and browser tab. Choose English to switch back to Narkalam. Your browser remembers the selection.
+5. Open a date and expand a time window to inspect the contributing values and transitions. Day cards summarize the first window. Bookmark a date to keep a snapshot in that browser. Choose தமிழ் to see நற்காலம் in the header and browser tab. Choose English to switch back to Muhurtham. Your browser remembers the selection.
 
 **Privacy and access.** Only the local machine can access the server by default. The layout adapts to mobile and tablet browsers. To test on a separate device on a trusted private network, stop the default server and double-click **Start Wi-Fi.command**. It prints the address to open on your phone and iPad and retains localhost access on the Mac. Keep the Mac awake. Press Control-C to stop both listeners. If the Mac changes address, restart the Wi-Fi launcher. For a manual launch, add `--muhurtham.wifi=<private-IPv4-address>` to the JAR command. This exposes an unauthenticated HTTP server to that network. Avoid public networks and port forwarding. For a shared deployment add access controls, TLS, storage limits and request limits first.
 
@@ -36,7 +36,7 @@ Keep the writable data directory next to backend. The packaged Next.js export, l
 
 These are traditional calendar matches. The Subha switch applies the selected event’s weekday and Tithi rules, nine whole-Yoga exclusions and Karana restrictions. Event stars, Tamil months, Horai, Lagna, Tamil Yoga, Pakshi and personal rules can be added separately. The alternate supplied preset changes recommended stars, Karanams and Nama Yogams. The free-text Other field labels a general search. It does not infer new rules. There is no medical scheduling preset.
 
-- The weekday selector uses the civil date. Vara changes at sunrise. Pre-sunrise windows can therefore use the preceding Vara. The app calculates day and night lengths separately and clips results to each civil date. Equal clock inputs cover the entire date. A range across midnight selects the two portions of each civil day. Minimum duration is enforced per civil day after rounding starts up and ends down to whole minutes.
+- With Subha Muhurtham on, both the local calendar weekday and the sunrise-based Vara must pass the event’s weekday list. Tuesday and Saturday are excluded for all events. For example, Tuesday 9 February in Chennai cannot inherit Monday’s eligibility before sunrise, and Wednesday morning remains blocked until Tuesday’s Vara ends at sunrise. With Subha off, the weekday selector uses the civil date alone. Older saved results are marked for review. The app calculates day and night lengths separately and clips results to each civil date. Equal clock inputs cover the entire date. A range across midnight selects the two portions of each civil day. Minimum duration is enforced per civil day after rounding starts up and ends down to whole minutes.
 - Time intervals use UTC epoch seconds, a half-open end and the actual zone offset. The display uses local clock times. Clock changes can create repeated labels. Locations without an ordered sunrise, sunset and following sunrise cannot provide complete day/night filters. Approximate Lagna is disabled at absolute latitudes of 66 degrees or more.
 - Tara Balam uses inclusive birth-star counting and favours positions 2, 4, 6, 8 and 9. Chandra Balam uses houses 1, 3, 6, 7, 10 and 11. Chandrashtamam excludes the eighth. Enter the birth Rasi explicitly for lunar-sign checks. Birth details stay client-side. Saved snapshots omit birth inputs but retain the derived bird when Pakshi is active.
 - Birth bird comes from direct entry or the birth star and birth half. The ten activity tables follow Nithra’s Panja Patchi, printed pp. 24–28 and 37–41. The fixed 06:00 clock is divided into ten contiguous 144-minute intervals. The event’s lunar half selects the schedule. This is a fixed-clock interpretation. No unsupported seasonal scaling is applied.
@@ -47,6 +47,15 @@ These are traditional calendar matches. The Subha switch applies the selected ev
 - **Thirukanitham** uses offline hourly Sun and Moon longitudes, Greenwich solar hour angle and declination from [Astronomy Engine](https://github.com/cosinekitty/astronomy). The Java engine interpolates angles, finds transitions, divides local solar spans and builds the interval records. The sidereal correction is an approximate Lahiri value of 23.857092 degrees at J2000 plus 0.013968 degrees per Julian year. Sunrise uses the geometric disc centre without atmospheric refraction. Minutes can differ from printed sources.
 - **Vakya preview** uses a separate traditional longitude calculation. The [Journal of Astronomical History and Heritage study, section 4](https://files.sciengine.com/gridfs/1720197452725747712/CompletePDFofIssue.pdf#page=101) supplies the mean-sunrise epoch, Mesha year and solar corrections. Pai, Ramasubramanian, Sriram and Srinivas, *An overview of the vākya method of computing the longitudes of the sun and moon* (2016), sections 6–8, supplies the lunar cycle, dhruvas and correction. Lunar entries are reconstructed to the nearest minute of arc with daily interpolation. Both methods share modern local sunrise and approximate Lahiri Lagna. Historical examples were tested. Agreement with a specific 2027 Vakya publication remains unverified.
 - [Drik Panchang](https://www.drikpanchang.com/shubh-dates/info/choosing-auspicious-marriage-date.html), [Brihat Samhita 100](https://vedicpupil.in/library/books/brihat-samhita/chapter-100), [Nava Panchangam](https://navapanchangam.com/ta/learn/muhurtha_rules/amrita-siddha-marana-yogas), [Gowri tables](https://panchang.org/gowri-panchangam/) and [Varjyam offsets](https://www.drikpanchang.com/tutorials/panchang-utilities/nakshatra-thyajyam.html) inform the filters. The data file contains the remaining source links. Recommendations linked by analogy are editable suggestions.
+
+### February 2027 verification
+
+The weekday restriction is a planner policy. [Drik Panchang’s marriage guide](https://www.drikpanchang.com/shubh-dates/info/choosing-auspicious-marriage-date.html) discusses preferred weekdays but omits weekday screening in its published marriage calculations. [Housewarming guidance](https://gurumuni.com/gragha-pravesham-housewarming/) also favours Monday, Wednesday, Thursday and Friday. Traditions vary across events.
+
+For Chennai, the default 06:00–18:00 search with a 30-minute minimum returns 1, 3, 11, 18, 19, 22 and 25 February in both modes for the general and marriage presets. These are filtered candidates. The published timing comparison covers Thirukanitham only.
+
+- [9 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-09.html) and [13 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-13.html) illustrate the chosen Dur Muhurtham convention. Divide daylight and night separately into 15 parts. Tuesday uses the fourth daylight part and seventh night part. Saturday uses the third daylight part.
+- [2 February](https://www.prokerala.com/astrology/tamil-panchangam/2027-february-02.html) illustrates Moolam’s additional Varjyam. Use [offsets 20 and 56](https://www.hinducalendar.today/tutorials/panchang-utilities/nakshatra-thyajyam) in sixtieths of the actual star duration, each lasting four sixtieths. A period crossing sunrise remains blocked on both sides.
 
 ## Files and development
 
