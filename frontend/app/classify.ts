@@ -41,6 +41,7 @@ export function eventSelection(r: any, event: number, f: Filters) {
       .filter(
         (k) =>
           pref[k].length &&
+          (k !== "month" || r.events[event].month.length > 0) &&
           !(
             (checksWeekday(event, f) && ["hora", "gow"].includes(k)) ||
             (f.subha && ["yoga", "tamil", "kar"].includes(k))

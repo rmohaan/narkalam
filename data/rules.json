@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "v1.6",
+  "engine": "v1.7",
   "rules": {
     "sources": {
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
@@ -38,7 +38,17 @@
       "vehicleHora": "https://kaalavedicastro.com/timing/best-time-to-buy-car",
       "horaTamil": "https://www.maalaimalar.com/devotional/worship/rasi-oorai-subha-oraikal-636468",
       "mercury": "https://livehoroscope.com/muhurat/vehicle-purchase-muhurat",
-      "bala": "https://jyotish.vip/tarabalam-chandrabalam/"
+      "bala": "https://jyotish.vip/tarabalam-chandrabalam/",
+      "audit": "https://github.com/rmohaan/narkalam/blob/main/RULES.md",
+      "months": "https://github.com/rmohaan/narkalam/blob/main/RULES.md#tamil-months",
+      "weddingMonths": "https://matrimonytrust.com/guide/marriage-muhurtham-how-auspicious-dates-chosen",
+      "propertyMonths": "https://www.hindu-blog.com/2013/07/aadi-month-and-property-can-i-buy-house.html",
+      "shopMonths": "https://www.jothidaragasiyam.com/business-opening-dates-2027",
+      "vijaya": "https://www.drikpanchang.com/festivals/vijayadashami/vijayadashami-date-time.html?geoname-id=1264527&year=2027",
+      "akshaya": "https://www.drikpanchang.com/festivals/akshaya-tritiya/akshaya-tritiya-date-time.html?geoname-id=1264527&year=2027",
+      "vehicleFestival": "https://www.epanchang.com/blog/best-time-to-buy-vehicle-according-to-astrology",
+      "educationFestival": "https://www.durga-puja.org/vidyaramba.html",
+      "yogamTable": "https://github.com/rmohaan/narkalam/blob/main/TAMIL-YOGAM.md"
     },
     "gow": [
       [
@@ -486,9 +496,11 @@
           1,
           2,
           3,
+          5,
           8,
           10,
-          11
+          11,
+          12
         ],
         "tithi": [
           2,
@@ -513,6 +525,15 @@
           3,
           6,
           7
+        ],
+        "peakMonth": [
+          2,
+          10
+        ],
+        "avoidMonth": [
+          4,
+          6,
+          9
         ]
       },
       {
@@ -597,6 +618,22 @@
           7,
           9,
           12
+        ],
+        "peakMonth": [
+          1,
+          2,
+          5,
+          7,
+          8,
+          10
+        ],
+        "avoidMonth": [
+          3,
+          4,
+          6,
+          9,
+          11,
+          12
         ]
       },
       {
@@ -616,7 +653,16 @@
         "kar": [
           6
         ],
-        "month": [],
+        "month": [
+          1,
+          2,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12
+        ],
         "tithi": [],
         "day": [
           0,
@@ -634,6 +680,11 @@
         "lagna": [],
         "avoidLagna": [
           11
+        ],
+        "avoidMonth": [
+          4,
+          6,
+          9
         ]
       },
       {
@@ -657,7 +708,16 @@
         "kar": [
           6
         ],
-        "month": [],
+        "month": [
+          1,
+          2,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12
+        ],
         "tithi": [],
         "day": [
           1,
@@ -671,7 +731,12 @@
           4,
           5
         ],
-        "lagna": []
+        "lagna": [],
+        "avoidMonth": [
+          4,
+          6,
+          9
+        ]
       },
       {
         "id": 6,
@@ -696,7 +761,15 @@
         "kar": [
           6
         ],
-        "month": [],
+        "month": [
+          1,
+          2,
+          5,
+          7,
+          8,
+          10,
+          11
+        ],
         "tithi": [],
         "day": [
           1,
@@ -710,7 +783,15 @@
           4,
           5
         ],
-        "lagna": []
+        "lagna": [],
+        "peakMonth": [
+          10
+        ],
+        "avoidMonth": [
+          4,
+          6,
+          9
+        ]
       },
       {
         "id": 7,
@@ -730,7 +811,15 @@
           4,
           6
         ],
-        "month": [],
+        "month": [
+          1,
+          2,
+          5,
+          7,
+          8,
+          10,
+          11
+        ],
         "tithi": [
           1,
           6,
@@ -752,6 +841,14 @@
           5,
           7,
           8
+        ],
+        "peakMonth": [
+          10
+        ],
+        "avoidMonth": [
+          4,
+          6,
+          9
         ]
       },
       {
@@ -845,7 +942,11 @@
           9,
           12
         ],
-        "beforeNoon": true
+        "beforeNoon": true,
+        "avoidMonth": [
+          9,
+          12
+        ]
       },
       {
         "id": 10,
@@ -1341,6 +1442,16 @@
       2,
       3,
       4
+    ],
+    "generalMonths": [
+      1,
+      2,
+      5,
+      7,
+      8,
+      10,
+      11,
+      12
     ]
   }
 }

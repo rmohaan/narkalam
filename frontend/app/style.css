@@ -1554,3 +1554,23 @@ header .nav {
 @media(max-width:480px){
   .birthGrid { grid-template-columns: minmax(0,1fr); gap: 0; }
 }
+.score.preferred { background: #08563d; color: #fff; }
+.criterion button.score { min-height: 36px; text-align: start; max-width: 100%; }
+.criterion button.score:hover, .criterion button.score[aria-expanded=true] {
+  outline: 2px solid #9483c5;
+  outline-offset: 2px;
+}
+.criterion .colourReason {
+  display: grid;
+  gap: 6px;
+  text-align: start;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  background: var(--mist);
+  font-size: .85rem;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.criterion .colourReason span, .colourReason strong {color: var(--ink);}
+.reasonSources a {display:inline-block;margin-inline-end:10px;color:var(--accent);overflow-wrap:anywhere;}

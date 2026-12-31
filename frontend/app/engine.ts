@@ -63,7 +63,7 @@ export const goodYoga = [
 // Vehicle weekday eligibility is mandatory even for a custom, non-Subha search.
 // Keep the original reference preferences separate from the planner policy.
 export const VEHICLE = 5;
-export const ruleVersion = (_event: number) => 6;
+export const ruleVersion = (_event: number) => 7;
 export function checksWeekday(event: number, f: Filters) {
   return f.subha || event === VEHICLE;
 }
@@ -105,7 +105,7 @@ export function suggestions(
                 : [1, 3, 4, 5]
             ).filter((d: number) => d !== 2 && d !== 6)
           : e.day,
-    month: e.month,
+    month: e.month.length ? e.month : r.generalMonths,
     tithi: e.tithi,
     hora: r.goodHora,
     rasi: e.lagna,
@@ -246,7 +246,14 @@ function eventChecker(
   };
 }
 
-export type Tone = "good" | "bad" | "neutral";
+export function festival(row: Pick<Match, "day" | "city" | "zone" | "event">) {
+  if (row.city !== "Chennai" || row.zone !== "Asia/Kolkata") return;
+  if (row.day.date === "2027-10-09" && [5, 10].includes(row.event))
+    return "vijaya";
+  if (row.day.date === "2027-05-09" && [6, 7].includes(row.event))
+    return "akshaya";
+}
+export type Tone = "preferred" | "good" | "bad" | "neutral";
 export function eventRatings(r: any, row: Match) {
   // Compare even relaxed searches against the occasion's usual Subha criteria.
   const { event, day } = row;
@@ -264,16 +271,47 @@ export function eventRatings(r: any, row: Match) {
       yoga: "good",
       tithi: "good",
     };
-    for (const key of ["star", "month", "rasi", "phase", "kar"])
-      tones[key] = rec[key].includes(v[key]) ? "good" : "neutral";
-    if (event === 9 && !rec.month.includes(v.month)) tones.month = "bad";
+    const e = r.events[event];
+    const specific = event !== 0 && event !== 13;
+    for (const key of ["star", "rasi"])
+      tones[key] = rec[key].includes(v[key])
+        ? specific
+          ? "preferred"
+          : "good"
+        : "neutral";
+    tones.phase = v.phase === 1 ? "good" : "neutral";
+    tones.kar =
+      !f.custom && e.kar.length && e.kar.length < 6 && e.kar.includes(v.kar)
+        ? "preferred"
+        : "good";
+    if (e.preferredHora.includes(v.hora)) tones.hora = "preferred";
+    tones.month =
+      festival(row) || e.peakMonth?.includes(v.month)
+        ? "preferred"
+        : e.avoidMonth?.includes(v.month)
+          ? "bad"
+          : (e.month.length ? e.month : r.generalMonths).includes(v.month)
+            ? "good"
+            : "neutral";
+    if (
+      specific &&
+      e.day.length &&
+      (event === VEHICLE || rec.day.join() !== r.events[0].day.join())
+    )
+      tones.civil = tones.vara = "preferred";
+    if (
+      specific &&
+      e.tithi.length &&
+      e.tithi.join() !== r.events[0].tithi.join()
+    )
+      tones.tithi = "preferred";
     if (
       r.events[event].beforeNoon ||
       (event === 10 &&
         s[0] >= day.rise &&
         s[0] < Math.round((day.rise + day.set) / 2))
     )
-      tones.daylight = "good";
+      tones.daylight = "preferred";
     check(s, weekday, day, v, (key, detail) => {
       tones[detail === "civil" || detail === "vara" ? detail : key] = "bad";
     });

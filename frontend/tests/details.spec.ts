@@ -84,9 +84,11 @@ test("Preview does not save, explicit save persists, forget removes", async ({
     await expect(
       pane.locator(".criterion .score." + color).first(),
     ).toBeVisible();
-  await pane.getByLabel("Birth Nakshatra").selectOption("1");
-  await pane.getByLabel("Birth Paksha").selectOption("1");
-  await pane.getByLabel("Birth Rasi").selectOption("5");
+  await pane
+    .getByRole("combobox", { name: "Birth Nakshatra" })
+    .selectOption("1");
+  await pane.getByRole("combobox", { name: "Birth Paksha" }).selectOption("1");
+  await pane.getByRole("combobox", { name: "Birth Rasi" }).selectOption("5");
   await expect(
     pane.locator(".criterion").filter({ hasText: "Pancha Pakshi" }),
   ).toHaveCount(1);
@@ -95,9 +97,11 @@ test("Preview does not save, explicit save persists, forget removes", async ({
   await pane.getByText("This popup only").click();
   await page.keyboard.press("Escape");
   await open();
-  await expect(pane.getByLabel("Birth Rasi")).toHaveValue("0");
-  await pane.getByLabel("Birth bird").selectOption("3");
-  await pane.getByLabel("Birth Rasi").selectOption("4");
+  await expect(pane.getByRole("combobox", { name: "Birth Rasi" })).toHaveValue(
+    "0",
+  );
+  await pane.getByRole("combobox", { name: "Birth bird" }).selectOption("3");
+  await pane.getByRole("combobox", { name: "Birth Rasi" }).selectOption("4");
   await pane.getByText("Save and use in search").click();
   await page.reload();
   await page
@@ -106,12 +110,18 @@ test("Preview does not save, explicit save persists, forget removes", async ({
     .click();
   await expect(page.locator("aside").getByLabel("Birth Rasi")).toHaveValue("4");
   await open();
-  await expect(pane.getByLabel("Birth bird")).toHaveValue("3");
+  await expect(pane.getByRole("combobox", { name: "Birth bird" })).toHaveValue(
+    "3",
+  );
   await pane.getByText("Forget saved birth details").click();
   await page.reload();
   await open();
-  await expect(pane.getByLabel("Birth Rasi")).toHaveValue("0");
-  await expect(pane.getByLabel("Birth bird")).toHaveValue("-1");
+  await expect(pane.getByRole("combobox", { name: "Birth Rasi" })).toHaveValue(
+    "0",
+  );
+  await expect(pane.getByRole("combobox", { name: "Birth bird" })).toHaveValue(
+    "-1",
+  );
 });
 
 test("Ratings follow the event, phase and pada", async ({ request }) => {
@@ -140,11 +150,102 @@ test("Ratings follow the event, phase and pada", async ({ request }) => {
   expect(tones(5)).toMatchObject({
     rasi: "neutral",
     hora: "good",
-    kar: "good",
+    kar: "preferred",
   });
   expect(tones(1).star).toBe("bad");
   s[12] = 2;
-  expect(tones(1).star).toBe("good");
+  expect(tones(1).star).toBe("preferred");
   s[3] = 17;
   expect(tones(5).hora).toBe("bad");
+});
+
+test("All 168 month ratings, date exceptions and Chennai vehicle example", async ({
+  request,
+}) => {
+  const { eventRatings, values } = await import("../app/engine");
+  const { rules } = await (await request.get("/api/config")).json();
+  const normal = "ggnn gngg nggg".replaceAll(" ", "");
+  const expected = [
+    normal,
+    "gpgbgbngbpgg",
+    normal,
+    "ppbbpbppbpbb",
+    "ggnbgbggbggg",
+    "ggnbgbggbggg",
+    "ggnbgbggbpgn",
+    "ggnbgbggbpgn",
+    normal,
+    "ggggggggbggb",
+    normal,
+    normal,
+    normal,
+    normal,
+  ];
+  const s = [120, 180, 7, 12, 2, 3, 11, 1, 4, 0, 0, 4, 3, 0, 0, 2, 2];
+  function check(event: number, date = "2027-02-18", city = "Chennai") {
+    const day = {
+      date,
+      previous: 0,
+      rise: 60,
+      set: 780,
+      next: 1440,
+      spans: [],
+    };
+    return eventRatings(rules, {
+      day,
+      settings: defaults,
+      event,
+      times: [],
+      zone: "Asia/Kolkata",
+      city,
+    })(s, values(s, defaults, rules));
+  }
+  expect(check(5)).toMatchObject({
+    month: "good",
+    kar: "good",
+    yoga: "good",
+    hora: "preferred",
+    star: "preferred",
+  });
+  for (let i = 0; i < 14; i++) {
+    const codes = Array.from({ length: 12 }, (_, j) => {
+      s[6] = j + 1;
+      return check(i).month[0];
+    }).join("");
+    expect(codes, rules.events[i].en).toBe(expected[i]);
+  }
+  s[6] = 6;
+  expect(check(5, "2027-10-09")).toMatchObject({
+    month: "preferred",
+    civil: "bad",
+  });
+  expect(check(5, "2027-10-09", "London").month).toBe("bad");
+  s[6] = 1;
+  expect(check(6, "2027-05-09").month).toBe("preferred");
+});
+
+test("Every value opens a sourced reason on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  await page.locator(".timeRow").first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("summary").first().click();
+  const buttons = dialog.locator("details[open] .criterion button.score");
+  expect(await buttons.count()).toBeGreaterThanOrEqual(28);
+  for (const button of await buttons.all()) {
+    await button.click();
+    await expect(dialog.locator(".colourReason")).toContainText(
+      "Why this colour?",
+    );
+    await expect(dialog.locator(".reasonSources a").first()).toHaveAttribute(
+      "href",
+      /^https:/,
+    );
+    expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(
+      true,
+    );
+    await button.click();
+  }
 });

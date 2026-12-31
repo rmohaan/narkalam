@@ -29,6 +29,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
 import { birthInputs, birthKey, storedBirth, type Birth } from "./birth";
+import { ColourValue } from "./colour";
 import { Inspector } from "./inspector";
 import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
@@ -659,11 +660,12 @@ export default function Page() {
     const settings = { ...row.settings, ...preview };
     const rate = eventRatings(r, row);
     const toneText = {
-      good: t("Favourable", "சாதகம்"),
+      preferred: t("Event favourite", "நிகழ்வுக்குச் சிறப்பு"),
+      good: t("Generally favourable", "பொதுவாகச் சாதகம்"),
       bad: t("Unfavourable", "சாதகமில்லை"),
       neutral: t("Neutral", "நடுநிலை"),
     };
-    const sign = { good: "✓", bad: "×", neutral: "–" };
+    const sign = { preferred: "★", good: "✓", bad: "×", neutral: "–" };
     const assess = (value?: boolean | null): Tone =>
       value == null ? "neutral" : value ? "good" : "bad";
     function field(
@@ -732,6 +734,7 @@ export default function Page() {
       label: string,
       read: (part: Part) => string,
       grade: string | ((part: Part) => Tone),
+      criterion = typeof grade === "string" ? grade : "",
     ) {
       const changes: ReactNode[] = [];
       let last: string | undefined;
@@ -756,11 +759,18 @@ export default function Page() {
         changes.push(
           <span className="valueChange" key={time}>
             {at && <small>→ {at}</small>}
-            <strong className={"score " + tone} title={toneText[tone]}>
-              <i aria-hidden="true">{sign[tone]}</i>
-              <span className="sr-only">{toneText[tone]} </span>
-              {value}
-            </strong>
+            <ColourValue
+              criterion={criterion}
+              label={label}
+              value={value}
+              tone={tone}
+              rating={toneText[tone]}
+              sign={sign[tone]}
+              ta={ta}
+              row={row}
+              r={r}
+              option={option}
+            />
           </span>,
         );
         last = value + tone;
@@ -775,7 +785,7 @@ export default function Page() {
     return (
       <>
         <div className="scoreLegend">
-          {(["good", "bad", "neutral"] as const).map((k) => (
+          {(["preferred", "good", "neutral", "bad"] as const).map((k) => (
             <strong key={k} className={"score " + k}>
               {sign[k]} {toneText[k]}
             </strong>
@@ -783,8 +793,8 @@ export default function Page() {
         </div>
         <p>
           {t(
-            "Colours follow the occasion’s Subha rules. Optional checks may be off in your search.",
-            "நிகழ்வின் சுப விதிகளின்படி நிறங்கள் காட்டப்படும். சில விருப்ப விதிகள் தேடலில் செயல்படாமல் இருக்கலாம்.",
+            "Why this colour? Tap any value for its rule and references. Colours include optional checks.",
+            "இந்த நிறம் ஏன்? விதியையும் ஆதாரங்களையும் காண மதிப்பைத் தொடவும். விருப்ப விதிகளும் இதில் அடங்கும்.",
           )}
         </p>
         <h4>{t("Personal checks", "தனிப்பட்ட பலன்கள்")}</h4>
@@ -817,6 +827,7 @@ export default function Page() {
                 : activity(part) === 2
                   ? "neutral"
                   : "bad",
+            "pak",
           );
         })}
         {field("birth", t("Birth Nakshatra", "ஜென்ம நட்சத்திரம்"), n.star)}
@@ -824,6 +835,7 @@ export default function Page() {
           labels.personal,
           ({ p }) => taraText(p.tara),
           ({ p }) => assess(p.tara?.good),
+          "tara",
         )}
         {row.event === 2 && (
           <>
@@ -832,6 +844,7 @@ export default function Page() {
               t("Partner’s Tara Balam", "துணையின் தாராபலம்"),
               ({ p }) => taraText(p.partner),
               ({ p }) => assess(p.partner?.good),
+              "tara",
             )}
           </>
         )}
@@ -840,6 +853,7 @@ export default function Page() {
           t("Moon Rasi", "சந்திர ராசி"),
           ({ p }) => option("rasi", p.moon),
           ({ p }) => assess(p.chandra),
+          "moon",
         )}
         {line(
           labels.chandra,
@@ -848,11 +862,13 @@ export default function Page() {
               ? needRasi
               : t("House ", "இடம் ") + p.house + " · " + rating(p.chandra),
           ({ p }) => assess(p.chandra),
+          "moon",
         )}
         {line(
           t("Chandrashtamam", "சந்திராஷ்டமம்"),
           ({ p }) => (p.house === null ? needRasi : p.house === 8 ? yes : no),
           ({ p }) => assess(p.house === null ? null : p.house !== 8),
+          "eighth",
         )}
         <div className="birthChoice" aria-live="polite">
           {choice === "ask" && (
@@ -952,6 +968,7 @@ export default function Page() {
             yogams.map((x) => yogamNames[x.kind][+ta]).join(", ") ||
             t("None", "இல்லை"),
           ({ yogams }) => (yogams.length ? "good" : "neutral"),
+          "special",
         )}
         <h4>
           {t("Periods active during this time", "இந்த நேரத்தில் உள்ள தோஷ காலங்கள்")}
@@ -961,6 +978,7 @@ export default function Page() {
             label,
             ({ s }) => (s[10] & (1 << i) ? yes : no),
             ({ s }) => assess(!(s[10] & (1 << i))),
+            "block" + i,
           ),
         )}
       </>
@@ -1923,6 +1941,7 @@ export default function Page() {
                 r.sources[
                   (
                     {
+                      month: "months",
                       kar: "B",
                       hora: "horaTamil",
                       yoga: "D",

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   matches,
+  festival,
   names,
   values,
   zero,
@@ -221,11 +222,27 @@ export function Inspector({
     monthName = new Date(date)
       .toLocaleString("en-US", { month: "long", timeZone: "UTC" })
       .toLowerCase();
+  const celebration = festival({ day, city: city[0], zone, event });
   const passed = t("Pass", "பொருந்தும்"),
     none = t("No qualifying time", "நேரம் இல்லை");
   return (
     <div className="audit">
       {picker}
+      {celebration && (
+        <p>
+          <a href={r.sources[celebration]} target="_blank" rel="noreferrer">
+            {celebration === "vijaya"
+              ? t("Vijayadashami", "விஜயதசமி")
+              : t("Akshaya Tritiya", "அட்சய திருதியை")}{" "}
+            ↗
+          </a>{" "}
+          ·{" "}
+          {t(
+            "A traditional favourite for this occasion in Chennai. Weekday, time and selected filters still apply.",
+            "சென்னையில் இந்நிகழ்வுக்குச் சிறப்பான நாள். கிழமை, நேரம் மற்றும் தேர்ந்தெடுத்த வடிகட்டிகள் தொடர்ந்து பொருந்தும்.",
+          )}
+        </p>
+      )}
       <div className="compareChoices">
         {types.map((label, j) =>
           j === 2 && !event ? null : (

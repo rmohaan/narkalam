@@ -36,7 +36,7 @@ class FileStore implements CalendarRepository {
 
   FileStore() throws IOException {
     data = mapper.readValue(path.toFile(), Almanac.class);
-    if (data.schema() == 1 && Set.of("v1.2", "v1.3", "v1.4", "v1.5").contains(data.engine())) {
+    if (data.schema() == 1 && Set.of("v1.2", "v1.3", "v1.4", "v1.5", "v1.6").contains(data.engine())) {
       // Recompute cached locations from their coordinates. Preserve the old
       // snapshot until the complete replacement passes serialization checks.
       try (var stream = FileStore.class.getResourceAsStream("/rules.json")) {
@@ -44,13 +44,13 @@ class FileStore implements CalendarRepository {
         var rules = (tools.jackson.databind.node.ObjectNode) data.rules().deepCopy();
         // Replace versioned rule tables together, keeping user coordinates and ephemeris.
         for (String key : List.of("sources", "events", "special", "am", "bad", "dur",
-            "extraVarjyam", "gow", "goodHora", "goodGowri"))
+            "generalMonths", "extraVarjyam", "gow", "goodHora", "goodGowri"))
           rules.set(key, current.get(key));
         var locations = new ArrayList<Place>();
-        var updated = new Almanac(1, "v1.6", rules, data.start(), data.positions(), locations);
+        var updated = new Almanac(1, "v1.7", rules, data.start(), data.positions(), locations);
         for (var p : data.locations()) {
           var engine = new CalendarEngine(updated, p.latitude(), p.longitude(), ZoneId.of(p.zone()), p.method());
-          locations.add(engine.year(p.id().replaceFirst("_v1[.][2345]$", "_v1.6")));
+          locations.add(engine.year(p.id().replaceFirst("_v1[.][23456]$", "_v1.7")));
         }
         persist(updated);
       }
@@ -58,7 +58,7 @@ class FileStore implements CalendarRepository {
     if (
       data.schema() != 1 ||
       data.positions().length < 9000 ||
-      !data.engine().equals("v1.6")
+      !data.engine().equals("v1.7")
     ) throw new IOException("Incompatible almanac");
     for (String m : List.of("drik", "vakya"))
       load(13.0827, 80.2707, "Asia/Kolkata", m);

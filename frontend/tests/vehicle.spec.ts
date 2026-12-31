@@ -180,6 +180,18 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   const dialog = page.getByRole("dialog");
   await dialog.locator("summary").first().click();
   await expect(dialog.locator("details[open]")).toContainText("சந்திரன்");
+  const window = dialog.locator("details[open]");
+  for (const value of ["மாசி", "பாலவம்", "ஆயுஷ்மான்"]) {
+    const score = window
+      .locator("button.score.good")
+      .filter({ hasText: value })
+      .first();
+    await score.click();
+    await expect(window.locator(".colourReason")).toContainText("இந்த நிறம் ஏன்?");
+    if (value === "பாலவம்")
+      await expect(window.locator(".colourReason")).toContainText("வணிசை");
+    await score.click();
+  }
   await dialog.locator("summary").nth(1).click();
   await expect(dialog.locator("details").nth(1)).toContainText("சுக்கிரன்");
   await expect(dialog.locator("details").nth(1)).toContainText("புதன்");
