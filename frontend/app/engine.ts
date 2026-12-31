@@ -1,3 +1,4 @@
+import { compareDay } from "./reference";
 export type Day = {
   date: string;
   previous: number;
@@ -17,6 +18,7 @@ export type Match = {
   settings: Filters;
 };
 export type Filters = {
+  reference?: boolean;
   subha: boolean;
   block: number;
   min: number;
@@ -38,6 +40,7 @@ export type Filters = {
   omit: Record<string, boolean>;
 };
 export const defaults: Filters = {
+  reference: true,
   subha: true,
   block: 31,
   min: 30,
@@ -63,25 +66,32 @@ export const goodYoga = [
 // Vehicle weekday eligibility is mandatory even for a custom, non-Subha search.
 // Keep the original reference preferences separate from the planner policy.
 export const VEHICLE = 5;
-export const ruleVersion = (_event: number) => 7;
+export const ruleVersion = (_event: number) => 8;
 export function checksWeekday(event: number, f: Filters) {
-  return f.subha || event === VEHICLE;
+  return f.subha || (event > 0 && event < 13);
 }
 // The inspector and matcher share a single list of automatic checks.
 export function automaticChecks(r: any, event: number, f: Filters) {
   const e = r.events[event];
+  const specific = event > 0 && event < 13;
+  const tamil = f.subha || event === VEHICLE;
   return [
-    ...(checksWeekday(event, f) ? ["civil", "vara", "hora", "gow"] : []),
-    ...(!checksWeekday(event, f) &&
+    ...(checksWeekday(event, f) ? ["civil", "vara"] : []),
+    ...(tamil ? ["hora", "gow"] : []),
+    ...(specific && e.star.length ? ["star"] : []),
+    ...(specific && e.avoidMonth?.length ? ["month"] : []),
+    ...(event === VEHICLE ? ["pitru"] : []),
+    ...(!tamil &&
     f.selected.hora?.includes(1) &&
     !f.omit.hora &&
     !f.prefer?.hora
       ? ["moonHora"]
       : []),
-    ...(f.subha ? ["tithi", "yoga", "kar", "tamil"] : []),
-    ...(f.subha && e.beforeNoon ? ["daylight"] : []),
-    ...(f.subha && e.avoidLagna?.length ? ["avoidLagna"] : []),
-    ...(f.quarter && event === 1 ? ["quarter"] : []),
+    ...(f.subha || specific ? ["tithi"] : []),
+    ...(f.subha ? ["yoga", "kar", "tamil"] : []),
+    ...(e.beforeNoon ? ["daylight"] : []),
+    ...(e.avoidLagna?.length ? ["avoidLagna"] : []),
+    ...(event === 1 ? ["quarter"] : []),
   ];
 }
 export function suggestions(
@@ -91,13 +101,18 @@ export function suggestions(
 ): Record<string, number[]> {
   const e = r.events[event];
   return {
-    star: f.custom ? r.supplied[event] : e.star,
+    star:
+      f.custom && r.supplied[event].length
+        ? r.supplied[event].filter(
+            (x: number) => !e.star.length || e.star.includes(x),
+          )
+        : e.star,
     // Keep the source event lists intact. Apply the app's stricter Subha policy
     // consistently to both suggestions and the actual interval checks.
     day:
       event === VEHICLE
         ? [1, 3, 4, 5]
-        : f.subha
+        : checksWeekday(event, f)
           ? (e.day.length
               ? e.day
               : event === 11
@@ -192,6 +207,8 @@ function eventChecker(
   event: number,
   f: Filters,
   recommended: Record<string, number[]>,
+  zone: string,
+  city: string,
 ) {
   const checks = new Set(automaticChecks(r, event, f));
   return (
@@ -204,6 +221,20 @@ function eventChecker(
     if (checks.has("civil")) {
       if (!recommended.day.includes(weekday)) fail("day", "civil");
       if (!recommended.day.includes(v.day)) fail("day", "vara");
+    }
+    if (checks.has("star") && !recommended.star.includes(v.star)) fail("star");
+    if (
+      checks.has("month") &&
+      r.events[event].avoidMonth.includes(v.month) &&
+      !festival({ city, event, day, zone })
+    )
+      fail("month");
+    if (checks.has("pitru") && zone === "Asia/Kolkata") {
+      const solarDate =
+        s[0] < day.rise
+          ? new Date(Date.parse(day.date) - 86400000).toISOString().slice(0, 10)
+          : day.date;
+      if (solarDate >= "2027-09-16" && solarDate <= "2027-09-30") fail("pitru");
     }
     // Evaluate each solar hour before merging and applying minimum duration.
     if (
@@ -227,13 +258,16 @@ function eventChecker(
       (s[0] < day.rise || s[0] >= Math.round((day.rise + day.set) / 2))
     )
       fail("daylight");
-    if (f.subha) {
+    if (checks.has("tithi")) {
       if (
         recommended.tithi.length
-          ? !recommended.tithi.includes(v.tithi)
+          ? !recommended.tithi.includes(v.tithi) ||
+            (event === VEHICLE && s[3] === 30)
           : [4, 9, 14].includes(v.tithi) || s[3] === 30
       )
         fail("tithi");
+    }
+    if (f.subha) {
       if (!recommended.yoga.includes(v.yoga)) fail("yoga");
       if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom)) fail("kar");
     }
@@ -259,7 +293,7 @@ export function eventRatings(r: any, row: Match) {
   const { event, day } = row;
   const f = { ...row.settings, subha: true, quarter: event === 1 };
   const rec = suggestions(r, event, f);
-  const check = eventChecker(r, event, f, rec);
+  const check = eventChecker(r, event, f, rec, row.zone, row.city);
   const weekday = new Date(day.date + "T12:00:00Z").getUTCDay();
   return (s: number[], v: Record<string, number>) => {
     const tones: Record<string, Tone> = {
@@ -331,7 +365,7 @@ export function matches(
 ) {
   const recommended = suggestions(r, event, f);
   const failures: Record<string, number> = {};
-  const checkEvent = eventChecker(r, event, f, recommended);
+  const checkEvent = eventChecker(r, event, f, recommended, zone, city);
   const rows: Match[] = [];
   const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
   const left = mins(f.from),
@@ -370,6 +404,11 @@ export function matches(
       mid = Date.parse(day.date + "T00:00:00Z") / 1000;
     const weekday = new Date(mid * 1000).getUTCDay();
     const times: WindowTime[] = [];
+    const book =
+      f.reference !== false && zone === "Asia/Kolkata"
+        ? compareDay(city, event, day.date)
+        : null;
+    const cuts = book?.windows.flat().map((m) => mid - 19800 + m * 60) ?? [];
     for (const s of [...days[i - 1].spans, ...day.spans]) {
       const base = mid - s[14];
       for (const [lo, hi] of left < right
@@ -378,21 +417,40 @@ export function matches(
             [0, right],
             [left, 1440],
           ]) {
-        const a = Math.max(s[0], base + lo * 60),
-          b = Math.min(s[1], base + hi * 60);
-        if (b <= a) continue;
-        const failed = trace ? ([] as string[]) : undefined;
-        const reason = why(s, weekday, day, failed);
-        if (trace && failed) trace.push({ start: a, end: b, span: s, failed });
-        if (reason) {
-          failures[reason] = (failures[reason] || 0) + b - a;
-          continue;
+        const start = Math.max(s[0], base + lo * 60),
+          end = Math.min(s[1], base + hi * 60);
+        if (end <= start) continue;
+        const boundaries = [
+          start,
+          ...cuts.filter((x) => x > start && x < end),
+          end,
+        ];
+        for (let j = 1; j < boundaries.length; j++) {
+          const a = boundaries[j - 1],
+            b = boundaries[j];
+          if (b <= a) continue;
+          const failed = trace ? ([] as string[]) : undefined;
+          let reason = why(s, weekday, day, failed);
+          const minute = (a - mid + 19800) / 60;
+          if (
+            book &&
+            !book.windows.some(([l, h]) => minute >= l && minute < h)
+          ) {
+            failed?.push("reference");
+            reason ||= "reference";
+          }
+          if (trace && failed)
+            trace.push({ start: a, end: b, span: s, failed });
+          if (reason) {
+            failures[reason] = (failures[reason] || 0) + b - a;
+            continue;
+          }
+          const prev = times.at(-1);
+          if (prev && prev.end === a) {
+            prev.end = b;
+            if (prev.parts.at(-1) !== s) prev.parts.push(s);
+          } else times.push({ start: a, end: b, parts: [s] });
         }
-        const prev = times.at(-1);
-        if (prev && prev.end === a) {
-          prev.end = b;
-          prev.parts.push(s);
-        } else times.push({ start: a, end: b, parts: [s] });
       }
     }
     const valid = times.filter(

@@ -36,7 +36,7 @@ test("February comparison and simultaneous failures", async ({ request }) => {
   expect(
     matches(pair, profile(defaults, r, 1), r, 1, zone, "Chennai", trace).rows,
   ).toHaveLength(0);
-  expect(trace.every((x) => x.failed.includes("filter-star"))).toBe(true);
+  expect(trace.every((x) => x.failed.includes("star"))).toBe(true);
   expect(
     trace.some((x) =>
       ["tithi", "block2", "block3", "block4"].every((k) =>
@@ -79,10 +79,10 @@ for (const width of [320, 820, 1440])
         dialog.locator(".compareChoices button").last(),
       ).toContainText("No qualifying time");
       const star = dialog.locator("details").filter({
-        has: page.locator("summary", { hasText: "Nakshatra · Include" }),
+        has: page.locator("summary", { hasText: "Nakshatra" }),
       });
-      await star.locator("summary").click();
-      await expect(star).toContainText("Punarvasu");
+      await star.first().locator("summary").click();
+      await expect(star.first()).toContainText("Punarvasu");
       await expect(dialog.locator("a").first()).toHaveAttribute(
         "href",
         /18\/02\/2027/,

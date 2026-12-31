@@ -20,7 +20,7 @@ The planner screens time intervals using selected traditional conventions. A rec
 
 ## Event matrix
 
-The weekday codes M, W, Th, F and Su denote Monday, Wednesday, Thursday, Friday and Sunday. G means Tithis 2, 3, 5, 7, 10, 11 and 13. Event-specific adds the star, month and marriage Pada recommendations indicated below. Preferred Lagnas and task-specific Karana affinities are separately selectable. My search uses additional preferences only when selected. The supplied star set can replace a source list. The four common Horai and five common Gowri categories apply to every Subha row and to vehicle searches even with Subha disabled. The event examples below do not ban other eligible Horai.
+The weekday codes M, W, Th, F and Su denote Monday, Wednesday, Thursday, Friday and Sunday. G means Tithis 2, 3, 5, 7, 10, 11 and 13. Named events enforce configured weekdays, stars, Tithis, explicit month exclusions and applicable Pada or time restrictions in My search too. Event-specific also applies the positive month list. Preferred Lagnas and task-specific Karana affinities are separately selectable. My search uses additional preferences only when selected. Supplied stars can narrow the required list. The four common Horai and five common Gowri categories apply to every Subha row and to vehicle searches even with Subha disabled. The event examples below do not ban other eligible Horai.
 
 | Occasion | Subha days and Tithis | Event-specific guidance and differences |
 |---|---|---|
@@ -29,7 +29,7 @@ The weekday codes M, W, Th, F and Su denote Monday, Wednesday, Thursday, Friday 
 | Bride–groom visit | M W Th F · 2 3 5 7 10 11 | [Tamil Samayam](https://tamil.samayam.com/astrology/zodiac-signs-compatibility/auspicious-muhurtham-day-tithi-and-nakshatra-for-marriage-engagement-in-tamil/articleshow/79306727.cms) recommends both Tara checks. The second birth star is optional. No wedding star list is imposed. |
 | Housewarming | M W Th F · 2 3 5 7 10 13 | [Drik’s eight stars](https://www.drikpanchang.com/panchang/nakshatra/auspicious-grihapravesh-nakshatra.html) and [Guru Muni’s six Tamil months and seven Lagnas](https://gurumuni.com/gragha-pravesham-housewarming/). The supplied profile has a broader star list. |
 | Business opening | Su M W Th F · R | [Kaala Panchang](https://www.kaalapanchang.com/shubh-muhurat/business-opening) gives eight stars and excludes Aquarius Lagna. Saturday removed by planner policy. Mercury and Jupiter are preferences. |
-| Vehicle purchase | M W Th F · R | [Kaala Panchang](https://www.kaalapanchang.com/shubh-muhurat/vehicle-purchase) gives twelve stars. [Kaala Vedic](https://kaalavedicastro.com/timing/best-time-to-buy-car) recommends Venus or Jupiter, [LiveHoroscope](https://livehoroscope.com/muhurat/vehicle-purchase-muhurat) also supports Mercury. Waxing Moon follows the general Tamil convention. No universal ban on Mercury or waxing Moon was substantiated. |
+| Vehicle purchase | M W Th F · 1 2 3 5 6 8 10 11 13 and Purnima | [2027 vehicle evidence and limitations](VALIDATION.md). [Kaala Panchang](https://www.kaalapanchang.com/shubh-muhurat/vehicle-purchase) gives twelve stars. [Kaala Vedic](https://kaalavedicastro.com/timing/best-time-to-buy-car) recommends Venus or Jupiter, [LiveHoroscope](https://livehoroscope.com/muhurat/vehicle-purchase-muhurat) also supports Mercury. Waxing Moon follows the general Tamil convention. No universal ban on Mercury or waxing Moon was substantiated. |
 | Land purchase | M W Th · R | [Raman, pp. 34–35](https://rteks.io/muhurta.pdf#page=34), land for building, fourteen stars. Saturday removed by planner policy. |
 | House purchase | Th F · 1 6 11 | [Raman, p. 35](https://rteks.io/muhurta.pdf#page=35), eight stars, Taurus, Gemini, Leo, Libra or Scorpio Lagna. Separate from housewarming. |
 | Naming | M W Th F · G | [Raman, pp. 14–15](https://rteks.io/muhurta.pdf#page=15), sixteen stars. G is stricter than the printed exclusion list. Birth age is outside the search. |
@@ -66,7 +66,7 @@ These are **Tamil solar months**. The planner uses month numbers 1 Chithirai, 2 
 
 Chennai-only date annotations in 2027 give ★ to [Akshaya Tritiya, 9 May](https://www.drikpanchang.com/festivals/akshaya-tritiya/akshaya-tritiya-date-time.html?geoname-id=1264527&year=2027) for property under the supplied convention and [Vijayadashami, 9 October](https://www.drikpanchang.com/festivals/vijayadashami/vijayadashami-date-time.html?geoname-id=1264527&year=2027) for vehicles and education. These preferences apply only on the day. The inspector also shows them on excluded dates. No weekday, interval or explicit month filter is overridden.
 
-The ordinary search does not add mandatory month filters. Event-specific search and applying event suggestions use the positive lists for marriage, housewarming, business, vehicles, land, house purchase and ear piercing. For other events the default months are available as manual suggestions only.
+Ordinary searches enforce explicit event month exclusions, subject to the festival exceptions above. Event-specific search and applying event suggestions use the positive lists for marriage, housewarming, business, vehicles, land, house purchase and ear piercing. For other events the default months are available as manual suggestions only.
 
 ## Reading the colours
 

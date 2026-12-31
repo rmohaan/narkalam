@@ -1,3 +1,5 @@
+import { ReferencePanel } from "./referencePanel";
+import { compareDay, place } from "./reference";
 import { useEffect, useState } from "react";
 import {
   matches,
@@ -140,7 +142,13 @@ export function Inspector({
     settings = configs[mode],
     yogams = special(day, r);
   const keys = automaticChecks(r, mode === 1 ? 0 : event, settings);
+  const verified = mode !== 1 && compareDay(city[0], event, day.date);
+  if (verified && settings.reference !== false) keys.push("reference");
+  if (zone !== "Asia/Kolkata" && keys.includes("pitru"))
+    keys.splice(keys.indexOf("pitru"), 1);
   const desc: Record<string, string> = {
+    reference: t("Within Drik window", "திருக் பஞ்சாங்க நேரத்திற்குள்"),
+    pitru: t("Vehicle · Pitru Paksha (India)", "வாகனம் · பித்ரு பட்சம் (இந்தியா)"),
     daylight: t("Sunrise to midday", "சூரிய உதயம் முதல் நண்பகல் வரை"),
     avoidLagna: t("Exclude Aquarius Lagna", "கும்ப லக்னம் விலக்கு"),
     moonHora: t("Moon Horai only while waxing", "வளர்பிறையில் மட்டும் சந்திர ஓரை"),
@@ -177,11 +185,16 @@ export function Inspector({
       const key = k.slice(7);
       return settings.selected[key].map((x) => option(key, x)).join(", ");
     }
+    if (k === "month")
+      return (
+        t("Avoid ", "தவிர் ") +
+        rules.avoidMonth.map((i: number) => option(k, i)).join(", ")
+      );
     if (k === "civil" || k === "vara")
       return suggestions(r, mode === 1 ? 0 : event, settings)
         .day.map((i) => n.day[i])
         .join(", ");
-    if (["hora", "gow", "tamil", "yoga"].includes(k))
+    if (["star", "hora", "gow", "tamil", "yoga"].includes(k))
       return suggestions(r, mode === 1 ? 0 : event, settings)
         [k].map(
           (i) =>
@@ -202,6 +215,11 @@ export function Inspector({
       ]
         .map((i) => option(k, i))
         .join(", ");
+    if (k === "tithi" && rules.id === 5)
+      return t(
+        "1, 2, 3, 5, 6, 8, 10, 11, 13 and Full Moon only",
+        "1, 2, 3, 5, 6, 8, 10, 11, 13 மற்றும் பௌர்ணமி மட்டும்",
+      );
     if (k === "tithi" && rules.tithi.length)
       return rules.tithi.map((v: number) => option(k, v)).join(", ");
     if (k === "tithi")
@@ -266,6 +284,37 @@ export function Inspector({
           ),
         )}
       </div>
+      {verified && settings.reference !== false && (
+        <p>
+          {t(
+            "Tamil rules and selected filters before the Drik check",
+            "திருக் ஒப்பீட்டுக்கு முன் தமிழ் விதிகள் மற்றும் வடிகட்டிகள்",
+          )}{" "}
+          ·{" "}
+          {matches(
+            pair,
+            { ...settings, reference: false },
+            r,
+            event,
+            zone,
+            city[0],
+          )
+            .rows[0]?.times.map((w) =>
+              range({
+                start: Math.ceil(w.start / 60) * 60,
+                end: Math.floor(w.end / 60) * 60,
+              }),
+            )
+            .join(", ") || none}
+        </p>
+      )}
+      <ReferencePanel
+        ta={ta}
+        city={city[0]}
+        event={mode === 1 ? 0 : event}
+        date={date}
+        row={results[mode]}
+      />
       {!event && (
         <p>
           {t(
@@ -476,7 +525,8 @@ export function Inspector({
             "/" +
             month +
             "/" +
-            year
+            year +
+            place(city[0])
           }
         >
           Drik Panchang · {t("Check", "சரிபார்க்கவும்")} {city[0]} ↗

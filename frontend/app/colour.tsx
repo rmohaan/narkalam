@@ -168,6 +168,7 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
           list("day")
         );
       case "star":
+        if (row.event === 5) refs.add("drikVehicle");
         return (
           (f.custom
             ? t("Supplied star list.", "வழங்கப்பட்ட நட்சத்திரப் பட்டியல்.")
@@ -222,6 +223,13 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
           "வளர்பிறைக்குப் பொது முன்னுரிமை. தேய்பிறை மட்டும் நடுநிலை. சந்திர ஓரைக்குத் தனி விதி உண்டு.",
         );
       case "tithi":
+        if (row.event === 5)
+          return explain(
+            "Vehicle rule based on the 2027 comparison. Exclude 4, 7, 9, 12, 14 and new moon. Drishti’s three-city list uses a stricter subset.",
+            "2027 ஒப்பீட்டின் அடிப்படையில் வாகனத்திற்கு 4, 7, 9, 12, 14 மற்றும் அமாவாசை விலக்கு. Drishti மூன்று நகரப் பட்டியலில் கூடுதல் விதிகள் உள்ளன.",
+            "drikVehicle",
+            "drishtiVehicle",
+          );
         return rec.tithi.length
           ? explain(
               "Eligible Tithis in either fortnight",

@@ -61,6 +61,12 @@ for (const method of ["drik", "vakya"])
                 for (const s of w.parts) {
                   const t = ((s[3] - 1) % 15) + 1;
                   if (
+                    (e.star.length && !e.star.includes(s[2])) ||
+                    e.avoidMonth?.includes(s[6]) ||
+                    (e.id === 5 && s[3] === 30) ||
+                    (e.id === 1 &&
+                      (([10, 19].includes(s[2]) && s[12] === 1) ||
+                        (s[2] === 27 && s[12] === 4))) ||
                     s[10] ||
                     [2, 6].includes(s[11]) ||
                     ![1, 3, 4, 5].includes(s[8]) ||

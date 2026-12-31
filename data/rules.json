@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "v1.7",
+  "engine": "v1.8",
   "rules": {
     "sources": {
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
@@ -48,7 +48,9 @@
       "akshaya": "https://www.drikpanchang.com/festivals/akshaya-tritiya/akshaya-tritiya-date-time.html?geoname-id=1264527&year=2027",
       "vehicleFestival": "https://www.epanchang.com/blog/best-time-to-buy-vehicle-according-to-astrology",
       "educationFestival": "https://www.durga-puja.org/vidyaramba.html",
-      "yogamTable": "https://github.com/rmohaan/narkalam/blob/main/TAMIL-YOGAM.md"
+      "yogamTable": "https://github.com/rmohaan/narkalam/blob/main/TAMIL-YOGAM.md",
+      "drikVehicle": "https://www.drikpanchang.com/shubh-dates/vehicle-buying-auspicious-dates-with-muhurat.html?geoname-id=1264527&year=2027",
+      "drishtiVehicle": "https://drishtiapp.in/muhurta/vehicle-purchase/2027"
     },
     "gow": [
       [
@@ -718,7 +720,18 @@
           11,
           12
         ],
-        "tithi": [],
+        "tithi": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          8,
+          10,
+          11,
+          13,
+          15
+        ],
         "day": [
           1,
           3,
@@ -731,7 +744,16 @@
           4,
           5
         ],
-        "lagna": [],
+        "lagna": [
+          1,
+          3,
+          4,
+          6,
+          7,
+          9,
+          10,
+          12
+        ],
         "avoidMonth": [
           4,
           6,

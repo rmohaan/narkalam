@@ -30,9 +30,9 @@ for (const method of ["drik", "vakya"] as const) {
           zone,
           "Chennai",
         );
-        expect(result.rows.map((r) => Number(r.day.date.slice(-2)))).toEqual([
-          11, 18, 25,
-        ]);
+        expect(result.rows.map((r) => Number(r.day.date.slice(-2)))).toEqual(
+          event === 1 ? [11, 25] : [11, 18, 25],
+        );
       }
       const all = {
         ...defaults,

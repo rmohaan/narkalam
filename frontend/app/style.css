@@ -1574,3 +1574,8 @@ header .nav {
 }
 .criterion .colourReason span, .colourReason strong {color: var(--ink);}
 .reasonSources a {display:inline-block;margin-inline-end:10px;color:var(--accent);overflow-wrap:anywhere;}
+.referencePanel {background: #f4f2fa; padding: 14px; border-radius: 12px; margin: 12px 0; font-size: .88rem; overflow-wrap: anywhere;}
+.popup .referencePanel p {margin: 5px 0;}
+.referencePanel .links {display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;}
+.referencePanel a {color: var(--accent); font-weight:600;}
+.refStatus {font-size:.88rem;color:var(--muted);margin:10px 0 14px;}

@@ -36,7 +36,7 @@ class FileStore implements CalendarRepository {
 
   FileStore() throws IOException {
     data = mapper.readValue(path.toFile(), Almanac.class);
-    if (data.schema() == 1 && Set.of("v1.2", "v1.3", "v1.4", "v1.5", "v1.6").contains(data.engine())) {
+    if (data.schema() == 1 && Set.of("v1.2", "v1.3", "v1.4", "v1.5", "v1.6", "v1.7").contains(data.engine())) {
       // Recompute cached locations from their coordinates. Preserve the old
       // snapshot until the complete replacement passes serialization checks.
       try (var stream = FileStore.class.getResourceAsStream("/rules.json")) {
@@ -47,10 +47,10 @@ class FileStore implements CalendarRepository {
             "generalMonths", "extraVarjyam", "gow", "goodHora", "goodGowri"))
           rules.set(key, current.get(key));
         var locations = new ArrayList<Place>();
-        var updated = new Almanac(1, "v1.7", rules, data.start(), data.positions(), locations);
+        var updated = new Almanac(1, "v1.8", rules, data.start(), data.positions(), locations);
         for (var p : data.locations()) {
           var engine = new CalendarEngine(updated, p.latitude(), p.longitude(), ZoneId.of(p.zone()), p.method());
-          locations.add(engine.year(p.id().replaceFirst("_v1[.][23456]$", "_v1.7")));
+          locations.add(engine.year(p.id().replaceFirst("_v1[.][234567]$", "_v1.8")));
         }
         persist(updated);
       }
@@ -58,7 +58,7 @@ class FileStore implements CalendarRepository {
     if (
       data.schema() != 1 ||
       data.positions().length < 9000 ||
-      !data.engine().equals("v1.7")
+      !data.engine().equals("v1.8")
     ) throw new IOException("Incompatible almanac");
     for (String m : List.of("drik", "vakya"))
       load(13.0827, 80.2707, "Asia/Kolkata", m);
@@ -134,7 +134,15 @@ public class Planner {
 
   private final CalendarRepository store;
 
-  public Planner(CalendarRepository store) {
+  private record Location(double lat, double lon, String zone) {}
+  private final Set<Location> locations = new HashSet<>();
+
+  public Planner(CalendarRepository store) throws IOException {
+    try (var stream = Planner.class.getResourceAsStream("/tamil-nadu.json")) {
+      for (var city : new JsonMapper().readTree(Objects.requireNonNull(stream))) {
+        locations.add(new Location(city.get(1).asDouble(), city.get(2).asDouble(), city.get(3).asString()));
+      }
+    }
     this.store = store;
   }
 
@@ -148,7 +156,7 @@ public class Planner {
       "rules",
       store.snapshot().rules(),
       "zones",
-      new TreeSet<>(ZoneId.getAvailableZoneIds())
+      List.of("Asia/Kolkata")
     );
   }
 
@@ -162,6 +170,7 @@ public class Planner {
     @RequestParam(defaultValue = "drik") String method
   ) throws IOException {
     if (
+      !locations.contains(new Location(lat, lon, zone)) ||
       from.getYear() != 2027 ||
       to.getYear() != 2027 ||
       to.isBefore(from) ||

@@ -1,10 +1,4 @@
-import {
-  checksWeekday,
-  defaults,
-  suggestions,
-  type Day,
-  type Filters,
-} from "./engine";
+import { defaults, suggestions, type Day, type Filters } from "./engine";
 
 // Sunday first. Stars are one-based, starting with Ashwini.
 export const yogamNames = [
@@ -37,13 +31,13 @@ export function special(day: Day, r: any) {
 export function eventSelection(r: any, event: number, f: Filters) {
   const pref = suggestions(r, event, f);
   return Object.fromEntries(
-    ["star", "month", "hora", "gow", "yoga", "tamil", "kar"]
+    ["month", "hora", "gow", "yoga", "tamil", "kar"]
       .filter(
         (k) =>
           pref[k].length &&
           (k !== "month" || r.events[event].month.length > 0) &&
           !(
-            (checksWeekday(event, f) && ["hora", "gow"].includes(k)) ||
+            ((f.subha || event === 5) && ["hora", "gow"].includes(k)) ||
             (f.subha && ["yoga", "tamil", "kar"].includes(k))
           ),
       )
@@ -53,6 +47,7 @@ export function eventSelection(r: any, event: number, f: Filters) {
 export function profile(f: Filters, r: any, event: number): Filters {
   const base = {
     ...defaults,
+    reference: f.reference,
     method: f.method,
     custom: f.custom,
     from: f.from,

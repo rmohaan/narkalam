@@ -22,7 +22,6 @@ import {
   ArrowUpDown,
   Settings2,
   CalendarRange,
-  Globe2,
   Plus,
   Minus,
 } from "lucide-react";
@@ -30,6 +29,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
 import { birthInputs, birthKey, storedBirth, type Birth } from "./birth";
 import { ColourValue } from "./colour";
+import { compareDay } from "./reference";
+import { ReferencePanel } from "./referencePanel";
 import { Inspector } from "./inspector";
 import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
@@ -38,7 +39,6 @@ import {
   eventRatings,
   type Tone,
   VEHICLE,
-  checksWeekday,
   ruleVersion,
   type Filters,
   type Match,
@@ -54,29 +54,8 @@ import {
   values,
 } from "./engine";
 
-const cities: [string, number, number, string][] = [
-  ["Chennai", 13.0827, 80.2707, "Asia/Kolkata"],
-  ["Bengaluru", 12.9716, 77.5946, "Asia/Kolkata"],
-  ["Coimbatore", 11.0168, 76.9558, "Asia/Kolkata"],
-  ["Madurai", 9.9252, 78.1198, "Asia/Kolkata"],
-  ["Tiruchirappalli", 10.7905, 78.7047, "Asia/Kolkata"],
-  ["Salem", 11.6643, 78.146, "Asia/Kolkata"],
-  ["Thanjavur", 10.787, 79.1378, "Asia/Kolkata"],
-  ["Kochi", 9.9312, 76.2673, "Asia/Kolkata"],
-  ["Mumbai", 19.076, 72.8777, "Asia/Kolkata"],
-  ["Hyderabad", 17.385, 78.4867, "Asia/Kolkata"],
-  ["New Delhi", 28.6139, 77.209, "Asia/Kolkata"],
-  ["Kolkata", 22.5726, 88.3639, "Asia/Kolkata"],
-  ["Colombo", 6.9271, 79.8612, "Asia/Colombo"],
-  ["Singapore", 1.3521, 103.8198, "Asia/Singapore"],
-  ["Kuala Lumpur", 3.139, 101.6869, "Asia/Kuala_Lumpur"],
-  ["Dubai", 25.2048, 55.2708, "Asia/Dubai"],
-  ["London", 51.5072, -0.1276, "Europe/London"],
-  ["New York", 40.7128, -74.006, "America/New_York"],
-  ["Sydney", -33.8688, 151.2093, "Australia/Sydney"],
-  ["Toronto", 43.6532, -79.3832, "America/Toronto"],
-  ["San Francisco", 37.7749, -122.4194, "America/Los_Angeles"],
-];
+import locations from "./tamil-nadu.json";
+const cities = locations as [string, number, number, string][];
 const start = {
   from: "2027-01-01",
   to: "2027-01-31",
@@ -174,7 +153,6 @@ export default function Page() {
   const [search, U] = useState(""),
     [count, C] = useState(8),
     [sort, sortBy] = useState(false),
-    [custom, K] = useState(false),
     [temp, T] = useState(start),
     [key, select] = useState(""),
     [picked, P] = useState<number[]>([]),
@@ -326,6 +304,9 @@ export default function Page() {
     F({ ...f, ...x });
     C(8);
   }
+  const visibleSaved = saved.filter((x) =>
+    cities.some((c) => c[0] === x.city && c[3] === x.zone),
+  );
   function save(row: Match) {
     const safe = {
       ...row,
@@ -347,7 +328,6 @@ export default function Page() {
   function open(k: string) {
     T(draft);
     if (k === "event") auto(pendingEvent);
-    K(false);
     U("");
     monthSet(date(draft.from).getMonth());
     anchorSet("");
@@ -385,7 +365,6 @@ export default function Page() {
     Number(f.personal) +
     Number(f.chandra) +
     Number(f.ashtama) +
-    Number(f.quarter) +
     n.block.filter((_, i) => f.block & (1 << i)).length;
   const menu = (k: string, txt: string, children: ReactNode) => (
     <div className="groupBox">
@@ -490,6 +469,13 @@ export default function Page() {
             <Info size={13} />
           </button>
         </div>
+        {compareDay(query.city[0], query.event, query.from) && (
+          <Toggle
+            label={t("Require Drik overlap", "Drik நேரமும் பொருந்த வேண்டும்")}
+            on={f.reference !== false}
+            change={() => patch({ reference: f.reference === false })}
+          />
+        )}
         {menu(
           "avoid",
           t("Times to avoid", "தவிர்க்கும் நேரங்கள்"),
@@ -560,13 +546,6 @@ export default function Page() {
               on={f.custom}
               change={() => patch({ custom: !f.custom })}
             />
-            {query.event === 1 && (
-              <Toggle
-                label={t("Avoid restricted Padas", "பாத விலக்கு")}
-                on={f.quarter}
-                change={() => patch({ quarter: !f.quarter })}
-              />
-            )}
           </>,
         )}
         {menu(
@@ -1092,7 +1071,7 @@ export default function Page() {
             <button onClick={() => M("saved")}>
               <Bookmark size={19} />
               {t("Saved", "சேமிப்பு")}
-              {saved.length > 0 && <b>{saved.length}</b>}
+              {visibleSaved.length > 0 && <b>{visibleSaved.length}</b>}
             </button>
           </div>
         </div>
@@ -1259,7 +1238,7 @@ export default function Page() {
                         )
                       : mode === 2
                         ? t(
-                            "Adds event stars, months and marriage Pada checks where applicable. Personal filters stay in My search.",
+                            "Uses mandatory event rules and recommended months where available. Personal filters stay in My search.",
                             "நிகழ்வின் நட்சத்திரம், மாதம் மற்றும் திருமணப் பாத விதிகள் பொருந்தும்.",
                           )
                         : t(
@@ -1293,11 +1272,23 @@ export default function Page() {
               !error && (
                 <p className="vehiclePolicy">
                   {t(
-                    "Vehicle purchases always use Monday, Wednesday, Thursday or Friday, favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai.",
-                    "வாகனம் வாங்குதல் · திங்கள், புதன், வியாழன், வெள்ளி மட்டும். நல்ல கௌரியும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரையும் அவசியம்.",
+                    "Vehicle purchases require an eligible star and Tithi, Monday, Wednesday, Thursday or Friday, favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai.",
+                    "வாகனம் வாங்க ஏற்ற நட்சத்திரமும் திதியும் அவசியம். திங்கள், புதன், வியாழன், வெள்ளி மட்டும். நல்ல கௌரியும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரையும் அவசியம்.",
                   )}
                 </p>
               )}
+            {query.event > 0 && mode !== 1 && mode !== 3 && !busy && (
+              <p className="refStatus">
+                {compareDay(query.city[0], query.event, query.from)
+                  ? f.reference !== false
+                    ? t("Tamil rules + Drik overlap", "தமிழ் விதிகள் + Drik நேரம்")
+                    : t("Drik overlap off", "Drik ஒப்பீடு மட்டும்")
+                  : t(
+                      "Local rules only · No verified Drik event calendar for this city",
+                      "உள்ளூர் விதிகள் மட்டும் · இந்நகரத்திற்கான Drik நிகழ்வு நாட்காட்டி உறுதிசெய்யப்படவில்லை",
+                    )}
+              </p>
+            )}
             {missing > 0 && !busy && (
               <p className="note">
                 {missing}{" "}
@@ -1559,107 +1550,33 @@ export default function Page() {
         </Popup>
       )}
       {modal === "place" && (
-        <Popup title={t("Event location", "நிகழ்விடம்")} close={close}>
-          {!custom ? (
-            <>
-              <input
-                type="search"
-                placeholder={t("Search cities", "நகரம் தேடு")}
-                value={search}
-                onChange={(e) => U(e.target.value)}
-              />
-              <button
-                className="locLink"
-                onClick={() => {
-                  K(true);
-                  T({
-                    ...temp,
-                    city: [
-                      "",
-                      0,
-                      0,
-                      Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    ],
-                  });
-                }}
-              >
-                <Globe2 size={17} />
-                {t("Enter coordinates & time zone", "அட்சரேகை மற்றும் நேர மண்டலம்")}
-              </button>
-              <div className="locList">
-                {cities
-                  .filter((a) =>
-                    a[0].toLowerCase().includes(search.toLowerCase()),
-                  )
-                  .map((city) => (
-                    <button
-                      className="pick"
-                      key={city[0]}
-                      onClick={() => {
-                        D({ ...draft, city });
-                        close();
-                      }}
-                    >
-                      {city[0]}
-                      {city[0] === draft.city[0] && <Check size={17} />}
-                    </button>
-                  ))}
-              </div>
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                D(temp);
-                close();
-              }}
-            >
-              {[
-                t("Place name", "பெயர்"),
-                t("Latitude", "அட்சரேகை"),
-                t("Longitude", "தீர்க்கரேகை"),
-              ].map((a, i) => (
-                <label key={i}>
-                  {a}
-                  <input
-                    type={i ? "number" : "text"}
-                    min={i === 1 ? -90 : -180}
-                    max={i === 1 ? 90 : 180}
-                    step="any"
-                    required
-                    defaultValue={i ? "" : ""}
-                    onChange={(e) => {
-                      const city = structuredClone(temp.city);
-                      city[i] = i ? +e.target.value : e.target.value;
-                      T({ ...temp, city });
-                    }}
-                  />
-                </label>
-              ))}
-              <label>
-                {t("Time zone", "நேர மண்டலம்")}
-                <select
-                  value={temp.city[3]}
-                  onChange={(e) =>
-                    T({
-                      ...temp,
-                      city: [
-                        temp.city[0],
-                        temp.city[1],
-                        temp.city[2],
-                        e.target.value,
-                      ],
-                    })
-                  }
+        <Popup
+          title={t("Event location · Tamil Nadu", "நிகழ்விடம் · தமிழ்நாடு")}
+          close={close}
+        >
+          <input
+            type="search"
+            placeholder={t("Search cities", "நகரம் தேடு")}
+            value={search}
+            onChange={(e) => U(e.target.value)}
+          />
+          <div className="locList">
+            {cities
+              .filter((a) => a[0].toLowerCase().includes(search.toLowerCase()))
+              .map((city) => (
+                <button
+                  className="pick"
+                  key={city[0]}
+                  onClick={() => {
+                    D({ ...draft, city });
+                    close();
+                  }}
                 >
-                  {config?.zones.map((z: string) => (
-                    <option key={z}>{z}</option>
-                  ))}
-                </select>
-              </label>
-              <Button className="wide">{t("Use location", "தேர்வு")}</Button>
-            </form>
-          )}
+                  {city[0]}
+                  {city[0] === draft.city[0] && <Check size={17} />}
+                </button>
+              ))}
+          </div>
         </Popup>
       )}
       {(modal === "event" || modal === "compareEvent") && (
@@ -1708,8 +1625,8 @@ export default function Page() {
           )}
           <p>
             {t(
-              "Changing occasion resets event filters. Review suggested stars, Horai and more under Panchangam.",
-              "நிகழ்வு மாறினால் பரிந்துரைகள் மாறும். பஞ்சாங்கத்தில் தேர்வு செய்யவும்.",
+              "Required weekdays, stars, Tithis and exclusions apply automatically. Suggestions narrow the search further.",
+              "நிகழ்வுக்கான கிழமை, நட்சத்திரம், திதி, விலக்குகள் தானாகப் பொருந்தும். பரிந்துரைகள் தேடலை மேலும் குறுக்கும்.",
             )}
           </p>
           <Button
@@ -1908,7 +1825,7 @@ export default function Page() {
                 <button
                   key={a}
                   disabled={
-                    checksWeekday(query.event, f) &&
+                    (f.subha || query.event === VEHICLE) &&
                     ["hora", "gow"].includes(key) &&
                     !rec[key].includes(value) &&
                     !picked.includes(value)
@@ -1976,7 +1893,7 @@ export default function Page() {
       {modal === "saved" && (
         <Popup title={t("Saved dates", "சேமித்த நாட்கள்")} close={close}>
           <p>{t("Saved on this device.", "இந்த சாதனத்தில் சேமிக்கப்பட்டது.")}</p>
-          {!saved.length ? (
+          {!visibleSaved.length ? (
             <div className="empty">
               <Bookmark />
               {t(
@@ -1985,7 +1902,7 @@ export default function Page() {
               )}
             </div>
           ) : (
-            saved.map(card)
+            visibleSaved.map(card)
           )}
         </Popup>
       )}
@@ -2017,8 +1934,8 @@ export default function Page() {
           </p>
           <p>
             {t(
-              "Subha and vehicle searches require favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai. Vehicle purchases always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Nama Yoga, Tamil Yoga and Karana. Add Nakshatra and month suggestions in Panchangam. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
-              "சுப நேரத்திற்கும் வாகனம் வாங்கவும் நல்ல கௌரி மற்றும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரை அவசியம். வாகனம் வாங்க ஞாயிறு, செவ்வாய், சனி விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, நாமயோகம், தமிழ் யோகம், கரணமும் சரிபார்க்கப்படும். நட்சத்திரம், மாதம் தனியே தேர்வு செய்யவும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
+              "Subha and vehicle searches require favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai. Vehicle purchases always exclude Sunday, Tuesday and Saturday. Subha Muhurtham excludes Tuesdays and Saturdays for every occasion. Both the civil date and the sunrise-based weekday must be eligible. It also checks Tithi, Nama Yoga, Tamil Yoga and Karana. Required event stars, weekdays, Tithis and exclusions remain active even when Subha is off. Lagna can be filtered separately. Combustion and full ritual checks are not included.",
+              "சுப நேரத்திற்கும் வாகனம் வாங்கவும் நல்ல கௌரி மற்றும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரை அவசியம். வாகனம் வாங்க ஞாயிறு, செவ்வாய், சனி விலக்கப்படும். சுப முகூர்த்தத்தில் செவ்வாய், சனி விலக்கப்படும். நாள்காட்டிக் கிழமையும் சூரிய உதயத்தின் அடிப்படையிலான கிழமையும் பொருந்த வேண்டும். திதி, நாமயோகம், தமிழ் யோகம், கரணமும் சரிபார்க்கப்படும். நிகழ்வின் நட்சத்திரம், கிழமை, திதி மற்றும் விலக்குகள் எப்போதும் பொருந்தும். லக்னம் தனியே தேர்வு செய்யவும். அஸ்தமனம் கணக்கிடப்படவில்லை.",
             )}
           </p>
           {r && (
@@ -2039,8 +1956,8 @@ export default function Page() {
               </p>
               <p>
                 {t(
-                  "Horai, Gowri and Tamil Yoga are checked separately. Event-specific adds stars, months and marriage Pada checks. Select preferred Lagna or Karana separately to narrow the results.",
-                  "ஓரை, கௌரி, தமிழ் யோகம் தனித்தனியே கணக்கிடப்படும். நிகழ்வுக்கான நட்சத்திரம், மாதம், திருமணப் பாத விதிகள் சேரும். விருப்ப லக்னம், கரணத்தைத் தனியே தேர்ந்தெடுக்கலாம்.",
+                  "Horai, Gowri and Tamil Yoga are checked separately. Event-specific uses the recommended months without personal filters. Select preferred Lagna or Karana separately to narrow the results.",
+                  "ஓரை, கௌரி, தமிழ் யோகம் தனித்தனியே கணக்கிடப்படும். நிகழ்வுக்கான கட்டாய விதிகளுடன் பரிந்துரைத்த மாதங்களும் பொருந்தும். விருப்ப லக்னம், கரணத்தைத் தனியே தேர்ந்தெடுக்கலாம்.",
                 )}
               </p>
               <div className="links">
@@ -2149,9 +2066,12 @@ export default function Page() {
             </b>
             <p>
               {[
-                checksWeekday(detail.event, detail.settings) &&
+                (detail.settings.subha || detail.event === VEHICLE) &&
                 detail.ruleVersion === ruleVersion(detail.event)
                   ? t("Favourable Horai and Gowri", "நல்ல ஓரை மற்றும் கௌரி")
+                  : "",
+                detail.event > 0 && detail.event < 13
+                  ? t("Required event rules", "கட்டாய நிகழ்வு விதிகள்")
                   : "",
                 detail.settings.subha
                   ? t("Subha Muhurtham", "சுப முகூர்த்தம்")
@@ -2173,6 +2093,13 @@ export default function Page() {
                 .join(" · ")}
             </p>
           </div>
+          <ReferencePanel
+            city={detail.city}
+            event={detail.event}
+            date={detail.day.date}
+            row={detail}
+            ta={ta}
+          />
           <h3>{t("Matching times", "பொருந்தும் நேரங்கள்")}</h3>
           {detail.times.map((w) => (
             <details key={w.start}>

@@ -83,14 +83,6 @@ for (const method of ["drik", "vakya"])
         row.times.map((w) => [Math.ceil(w.start / 60), Math.floor(w.end / 60)]),
       ).toEqual([
         [
-          Date.parse(
-            method === "drik"
-              ? "2027-02-18T11:44:00+05:30"
-              : "2027-02-18T11:14:00+05:30",
-          ) / 60000,
-          Date.parse("2027-02-18T12:22:00+05:30") / 60000,
-        ],
-        [
           Date.parse("2027-02-18T16:45:00+05:30") / 60000,
           Date.parse("2027-02-18T18:00:00+05:30") / 60000,
         ],
@@ -118,7 +110,7 @@ for (const method of ["drik", "vakya"])
           zone,
           "Chennai",
         ).rows,
-      ).toHaveLength(1);
+      ).toHaveLength(0);
       expect(
         matches(
           days,
@@ -160,18 +152,21 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   const toggle = page.locator("aside .special [role=switch]");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await page.locator(".more").click();
-  await expect(page.locator(".tile b")).toHaveText(
-    "03 04 05 08 10 11 12 15 17 18 19 24 25 26".split(" "),
-  );
+
+  await expect(page.locator(".tile b")).toHaveText("11 18 19 25 26".split(" "));
   await page.locator(".whyDate").first().click();
+  await page.locator("input[type=date]").fill("2027-02-03");
+  await expect(page.locator(".reasonBox")).toContainText("நட்சத்திரம்");
+  await expect(page.locator(".referencePanel")).toContainText(
+    "ஏற்ற நட்சத்திரம் இல்லை",
+  );
   for (const dd of ["06", "07", "09"]) {
     await page.locator("input[type=date]").fill("2027-02-" + dd);
     await expect(page.locator(".reasonBox")).toContainText("நாள்காட்டிக் கிழமை");
   }
   await page.keyboard.press("Escape");
   await toggle.click();
-  await expect(page.locator(".tile b")).toHaveText("03 11 18 25".split(" "));
+  await expect(page.locator(".tile b")).toHaveText("11 18 25".split(" "));
   const card = page
     .locator(".dayCard")
     .filter({ has: page.locator(".tile b", { hasText: "18" }) });
@@ -179,20 +174,20 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
   await card.locator(".timeRow").click();
   const dialog = page.getByRole("dialog");
   await dialog.locator("summary").first().click();
-  await expect(dialog.locator("details[open]")).toContainText("சந்திரன்");
+  await expect(dialog.locator(".referencePanel")).toContainText("16:45–18:00");
   const window = dialog.locator("details[open]");
-  for (const value of ["மாசி", "பாலவம்", "ஆயுஷ்மான்"]) {
+  for (const value of ["மாசி", "கௌலவம்", "ஆயுஷ்மான்"]) {
     const score = window
       .locator("button.score.good")
       .filter({ hasText: value })
       .first();
     await score.click();
     await expect(window.locator(".colourReason")).toContainText("இந்த நிறம் ஏன்?");
-    if (value === "பாலவம்")
+    if (value === "கௌலவம்")
       await expect(window.locator(".colourReason")).toContainText("வணிசை");
     await score.click();
   }
-  await dialog.locator("summary").nth(1).click();
-  await expect(dialog.locator("details").nth(1)).toContainText("சுக்கிரன்");
-  await expect(dialog.locator("details").nth(1)).toContainText("புதன்");
+
+  await expect(dialog.locator("details").first()).toContainText("சுக்கிரன்");
+  await expect(dialog.locator("details").first()).toContainText("புதன்");
 });
