@@ -28,11 +28,14 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
+import { birthInputs, birthKey, storedBirth, type Birth } from "./birth";
 import { Inspector } from "./inspector";
 import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
+  eventRatings,
+  type Tone,
   VEHICLE,
   checksWeekday,
   ruleVersion,
@@ -152,6 +155,11 @@ export default function Page() {
     [query, Q] = useState(start),
     [draft, D] = useState(start),
     [f, F] = useState<Filters>(defaults);
+  const [preview, setPreview] = useState<Birth>(birthInputs(defaults));
+  const [choice, setChoice] = useState<
+    "idle" | "ask" | "local" | "saved" | "error"
+  >("idle");
+  const [remembered, remember] = useState<Birth | null>(null);
   const [modal, M] = useState(""),
     [detail, show] = useState<Match>(),
     [saved, S] = useState<Match[]>([]),
@@ -216,6 +224,11 @@ export default function Page() {
     try {
       S(JSON.parse(localStorage.getItem("saved-v1") || "[]"));
       lang(localStorage.getItem("lang") === "ta");
+      const stored = storedBirth();
+      if (stored) {
+        remember(stored);
+        F((current) => ({ ...current, ...stored, second: 0 }));
+      }
     } catch {}
   }, []);
   useEffect(() => {
@@ -340,6 +353,18 @@ export default function Page() {
     M(k);
   }
   function view(row: Match) {
+    setPreview({
+      ...birthInputs(f),
+      bird:
+        birdFor(f) < 0 && row.settings.bird >= 0 ? row.settings.bird : f.bird,
+      second:
+        row.event === 2
+          ? query.event === 2
+            ? f.second
+            : remembered?.second || 0
+          : 0,
+    });
+    setChoice("idle");
     show(row);
     M("details");
   }
@@ -605,8 +630,69 @@ export default function Page() {
       </div>
     );
   }
+  function storePreview(clear = false) {
+    const data = clear
+      ? birthInputs(defaults)
+      : {
+          ...preview,
+          second:
+            detail?.event === 2 ? preview.second : remembered?.second || 0,
+        };
+    try {
+      if (clear) localStorage.removeItem(birthKey);
+      else localStorage.setItem(birthKey, JSON.stringify(data));
+    } catch {
+      setChoice("error");
+      return;
+    }
+    remember(clear ? null : data);
+    const next = { ...f, ...data, second: query.event === 2 ? data.second : 0 };
+    if (!next.birth) next.personal = false;
+    if (!next.rasi) next.ashtama = next.chandra = false;
+    if (birdFor(next) < 0 && next.selected.pak?.length)
+      next.selected = { ...next.selected, pak: [] };
+    patch(next);
+    setPreview(clear ? data : preview);
+    setChoice(clear ? "idle" : "saved");
+  }
   function windowDetails(row: Match, w: WindowTime) {
-    const settings = row.settings;
+    const settings = { ...row.settings, ...preview };
+    const rate = eventRatings(r, row);
+    const toneText = {
+      good: t("Favourable", "சாதகம்"),
+      bad: t("Unfavourable", "சாதகமில்லை"),
+      neutral: t("Neutral", "நடுநிலை"),
+    };
+    const sign = { good: "✓", bad: "×", neutral: "–" };
+    const assess = (value?: boolean | null): Tone =>
+      value == null ? "neutral" : value ? "good" : "bad";
+    function field(
+      key: keyof Birth,
+      label: string,
+      list: string[],
+      placeholder = "—",
+    ) {
+      const offset = key === "bird" ? -1 : 0;
+      return (
+        <label className="birthField">
+          {label}
+          <select
+            value={preview[key]}
+            onChange={(e) => {
+              setPreview({ ...preview, [key]: Number(e.target.value) });
+              setChoice("ask");
+            }}
+          >
+            <option value={offset}>{placeholder}</option>
+            {list.map((x, i) => (
+              <option key={i} value={i + offset + 1}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    }
     const bird = birdFor(settings);
     const yes = t("Yes", "ஆம்"),
       no = t("No", "இல்லை");
@@ -631,20 +717,31 @@ export default function Page() {
       end = Math.floor(w.end / 60) * 60;
     const spans = w.parts
       .filter((s) => s[1] > start && s[0] < end)
-      .map((s) => ({
-        s,
-        v: values(s, settings, r),
-        p: personalValues(s, settings),
-      }));
+      .map((s) => {
+        const v = values(s, settings, r);
+        return {
+          s,
+          v,
+          p: personalValues(s, settings),
+          tones: rate(s, v),
+          yogams: special({ ...row.day, spans: [s] }, r),
+        };
+      });
+    type Part = (typeof spans)[number];
     function line(
       label: string,
-      read: (part: (typeof spans)[number]) => string,
+      read: (part: Part) => string,
+      grade: string | ((part: Part) => Tone),
     ) {
-      const changes: string[] = [];
+      const changes: ReactNode[] = [];
       let last: string | undefined;
       for (const part of spans) {
         const value = read(part);
-        if (value === last) continue;
+        const tone =
+          typeof grade === "string"
+            ? part.tones[grade] || "neutral"
+            : grade(part);
+        if (value + tone === last) continue;
         const time = part.s[0];
         const at =
           last === undefined
@@ -656,61 +753,174 @@ export default function Page() {
                 second: "2-digit",
                 hour12: true,
               }) + " · ";
-        changes.push(at + value);
-        last = value;
+        changes.push(
+          <span className="valueChange" key={time}>
+            {at && <small>→ {at}</small>}
+            <strong className={"score " + tone} title={toneText[tone]}>
+              <i aria-hidden="true">{sign[tone]}</i>
+              <span className="sr-only">{toneText[tone]} </span>
+              {value}
+            </strong>
+          </span>,
+        );
+        last = value + tone;
       }
       return (
         <div key={label} className="line criterion">
           <span>{label}</span>
-          <b>{changes.join(" → ")}</b>
+          <b>{changes}</b>
         </div>
       );
     }
     return (
       <>
+        <div className="scoreLegend">
+          {(["good", "bad", "neutral"] as const).map((k) => (
+            <strong key={k} className={"score " + k}>
+              {sign[k]} {toneText[k]}
+            </strong>
+          ))}
+        </div>
+        <p>
+          {t(
+            "Colours follow the occasion’s Subha rules. Optional checks may be off in your search.",
+            "நிகழ்வின் சுப விதிகளின்படி நிறங்கள் காட்டப்படும். சில விருப்ப விதிகள் தேடலில் செயல்படாமல் இருக்கலாம்.",
+          )}
+        </p>
         <h4>{t("Personal checks", "தனிப்பட்ட பலன்கள்")}</h4>
+        <div className="birthGrid">
+          {field(
+            "bird",
+            t("Birth bird", "பிறப்பு பட்சி"),
+            n.bird,
+            t("From star and phase", "நட்சத்திரம், பிறை மூலம்"),
+          )}
+          {field("half", t("Birth Paksha", "பிறந்த பிறை"), n.phase)}
+        </div>
         {bird < 0 && (
           <p>
             {t(
-              "Showing all five birds. Choose your birth bird in Pancha Pakshi or enter your birth Nakshatra and Paksha in Personal details.",
-              "ஐந்து பட்சிகளும் காட்டப்பட்டுள்ளன. பஞ்சபட்சியில் உங்கள் பட்சியைத் தேர்ந்தெடுக்கவும் அல்லது தனிப்பட்ட விவரத்தில் ஜென்ம நட்சத்திரத்தையும் பிறையையும் உள்ளிடவும்.",
+              "All five birds shown. Select a bird or enter your birth star and phase.",
+              "ஐந்து பட்சிகளும் காட்டப்பட்டுள்ளன. உங்கள் பட்சியை அல்லது ஜென்ம நட்சத்திரத்தையும் பிறையையும் தேர்ந்தெடுக்கவும்.",
             )}
           </p>
         )}
-        {(bird < 0 ? [0, 1, 2, 3, 4] : [bird]).map((i) =>
-          line(labels.pak + " · " + n.bird[i], ({ s, v }) =>
-            option(
-              "pak",
-              bird < 0 ? values(s, { ...settings, bird: i }, r).pak : v.pak,
-            ),
-          ),
+        {(bird < 0 ? [0, 1, 2, 3, 4] : [bird]).map((i) => {
+          const activity = ({ s, v }: Part) =>
+            bird < 0 ? values(s, { ...settings, bird: i }, r).pak : v.pak;
+          return line(
+            labels.pak + " · " + n.bird[i],
+            (part) => option("pak", activity(part)),
+            (part) =>
+              activity(part) < 2
+                ? "good"
+                : activity(part) === 2
+                  ? "neutral"
+                  : "bad",
+          );
+        })}
+        {field("birth", t("Birth Nakshatra", "ஜென்ம நட்சத்திரம்"), n.star)}
+        {line(
+          labels.personal,
+          ({ p }) => taraText(p.tara),
+          ({ p }) => assess(p.tara?.good),
         )}
-        {line(labels.personal, ({ p }) => taraText(p.tara))}
-        {!!settings.second &&
-          line(t("Partner’s Tara Balam", "துணையின் தாராபலம்"), ({ p }) =>
-            taraText(p.partner),
+        {row.event === 2 && (
+          <>
+            {field("second", t("Partner’s star", "துணை நட்சத்திரம்"), n.star)}
+            {line(
+              t("Partner’s Tara Balam", "துணையின் தாராபலம்"),
+              ({ p }) => taraText(p.partner),
+              ({ p }) => assess(p.partner?.good),
+            )}
+          </>
+        )}
+        {field("rasi", t("Birth Rasi", "ஜென்ம ராசி"), n.rasi)}
+        {line(
+          t("Moon Rasi", "சந்திர ராசி"),
+          ({ p }) => option("rasi", p.moon),
+          ({ p }) => assess(p.chandra),
+        )}
+        {line(
+          labels.chandra,
+          ({ p }) =>
+            p.chandra === null
+              ? needRasi
+              : t("House ", "இடம் ") + p.house + " · " + rating(p.chandra),
+          ({ p }) => assess(p.chandra),
+        )}
+        {line(
+          t("Chandrashtamam", "சந்திராஷ்டமம்"),
+          ({ p }) => (p.house === null ? needRasi : p.house === 8 ? yes : no),
+          ({ p }) => assess(p.house === null ? null : p.house !== 8),
+        )}
+        <div className="birthChoice" aria-live="polite">
+          {choice === "ask" && (
+            <>
+              <p>
+                {t(
+                  "Save these birth details in this browser for future searches? Your current filters stay optional.",
+                  "இந்த உலாவியில் பிறப்பு விவரங்களைச் சேமித்து தேடலிலும் பயன்படுத்தவா? வடிகட்டிகள் விருப்பத்திற்குரியவை.",
+                )}
+              </p>
+              <Button onClick={() => storePreview()}>
+                {t("Save and use in search", "சேமித்து தேடலில் பயன்படுத்து")}
+              </Button>
+              <button onClick={() => setChoice("local")}>
+                {t("This popup only", "இந்தச் சாளரத்தில் மட்டும்")}
+              </button>
+            </>
           )}
-        {line(t("Moon Rasi", "சந்திர ராசி"), ({ p }) => option("rasi", p.moon))}
-        {line(labels.chandra, ({ p }) =>
-          p.chandra === null
-            ? needRasi
-            : t("House ", "இடம் ") + p.house + " · " + rating(p.chandra),
-        )}
-        {line(t("Chandrashtamam", "சந்திராஷ்டமம்"), ({ p }) =>
-          p.house === null ? needRasi : p.house === 8 ? yes : no,
-        )}
+          {choice === "saved" && (
+            <p>
+              {t(
+                "Saved in this browser and applied to search. Reopen a result to see updated times.",
+                "சேமித்து தேடலில் பயன்படுத்தப்பட்டது. புதிய நேரங்களுக்கு தேடல் முடிவை மீண்டும் திறக்கவும்.",
+              )}
+            </p>
+          )}
+          {choice === "local" && (
+            <p>
+              {t(
+                "These changes will be discarded on close.",
+                "மூடும்போது இந்த மாற்றங்கள் நீக்கப்படும்.",
+              )}
+            </p>
+          )}
+          {choice === "error" && (
+            <p>
+              {t(
+                "Browser storage unavailable. Search unchanged.",
+                "சேமிக்க இயலவில்லை. தேடல் மாறவில்லை.",
+              )}
+            </p>
+          )}
+          {remembered && (
+            <button onClick={() => storePreview(true)}>
+              {t("Forget saved birth details", "சேமித்த பிறப்பு விவரங்களை நீக்கு")}
+            </button>
+          )}
+        </div>
         <h4>{t("Panchangam", "பஞ்சாங்கம்")}</h4>
         {line(
           t("Civil weekday", "நாட்காட்டிக் கிழமை"),
           () => n.day[date(row.day.date).getDay()],
+          "civil",
         )}
-        {line(t("Vara", "பஞ்சாங்கக் கிழமை"), ({ v }) => option("day", v.day))}
-        {line(t("Day / night", "பகல் / இரவு"), ({ s }) =>
-          s[0] < row.day.rise || s[0] >= row.day.set
-            ? t("Night", "இரவு")
-            : s[0] < Math.round((row.day.rise + row.day.set) / 2)
-              ? t("Before solar noon", "நண்பகலுக்கு முன்")
-              : t("After solar noon", "நண்பகலுக்குப் பின்"),
+        {line(
+          t("Vara", "பஞ்சாங்கக் கிழமை"),
+          ({ v }) => option("day", v.day),
+          "vara",
+        )}
+        {line(
+          t("Day / night", "பகல் / இரவு"),
+          ({ s }) =>
+            s[0] < row.day.rise || s[0] >= row.day.set
+              ? t("Night", "இரவு")
+              : s[0] < Math.round((row.day.rise + row.day.set) / 2)
+                ? t("Before solar noon", "நண்பகலுக்கு முன்")
+                : t("After solar noon", "நண்பகலுக்குப் பின்"),
+          "daylight",
         )}
         {[
           "rasi",
@@ -724,26 +934,34 @@ export default function Page() {
           "tamil",
           "gow",
         ].map((k) =>
-          line(labels[k], ({ s, v }) => {
-            if (k === "tithi" && v.tithi === 15)
-              return v.phase === 1
-                ? t("Full moon", "பௌர்ணமி")
-                : t("New moon", "அமாவாசை");
-            return option(k, v[k]) + (k === "star" ? " (" + s[12] + ")" : "");
-          }),
+          line(
+            labels[k],
+            ({ s, v }) => {
+              if (k === "tithi" && v.tithi === 15)
+                return v.phase === 1
+                  ? t("Full moon", "பௌர்ணமி")
+                  : t("New moon", "அமாவாசை");
+              return option(k, v[k]) + (k === "star" ? " (" + s[12] + ")" : "");
+            },
+            k,
+          ),
         )}
         {line(
           t("Special Yogams", "சிறப்பு யோகங்கள்"),
-          ({ s }) =>
-            special({ ...row.day, spans: [s] }, r)
-              .map((x) => yogamNames[x.kind][+ta])
-              .join(", ") || t("None", "இல்லை"),
+          ({ yogams }) =>
+            yogams.map((x) => yogamNames[x.kind][+ta]).join(", ") ||
+            t("None", "இல்லை"),
+          ({ yogams }) => (yogams.length ? "good" : "neutral"),
         )}
         <h4>
           {t("Periods active during this time", "இந்த நேரத்தில் உள்ள தோஷ காலங்கள்")}
         </h4>
         {n.block.map((label, i) =>
-          line(label, ({ s }) => (s[10] & (1 << i) ? yes : no)),
+          line(
+            label,
+            ({ s }) => (s[10] & (1 << i) ? yes : no),
+            ({ s }) => assess(!(s[10] & (1 << i))),
+          ),
         )}
       </>
     );
@@ -917,7 +1135,7 @@ export default function Page() {
                   omit: {},
                   prefer: {},
                   quarter: pendingEvent && draft.event === 1,
-                  second: 0,
+                  second: draft.event === 2 ? remembered?.second || 0 : 0,
                 });
                 auto(false);
                 setPending(false);
@@ -1487,7 +1705,7 @@ export default function Page() {
                   omit: {},
                   prefer: {},
                   quarter: false,
-                  second: 0,
+                  second: temp.event === 2 ? remembered?.second || 0 : 0,
                 });
                 setPending(false);
                 auto(false);

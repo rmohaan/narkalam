@@ -187,35 +187,20 @@ export type Trace = {
   span: number[];
   failed: string[];
 };
-export function matches(
-  days: Day[],
-  f: Filters,
+function eventChecker(
   r: any,
   event: number,
-  zone: string,
-  city: string,
-  trace?: Trace[],
+  f: Filters,
+  recommended: Record<string, number[]>,
 ) {
-  const recommended = suggestions(r, event, f);
-  const failures: Record<string, number> = {};
   const checks = new Set(automaticChecks(r, event, f));
-  const rows: Match[] = [];
-  const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
-  const left = mins(f.from),
-    right = mins(f.to);
-  const selected = Object.entries(f.selected).filter(([, a]) => a.length);
-  function why(s: number[], weekday: number, day: Day, failed?: string[]) {
-    const v = values(s, f, r);
-    let first = "";
-    function fail(key: string, detail = key) {
-      if (!first) first = key;
-      failed?.push(detail);
-    }
-    if (s[10] & f.block) {
-      if (!failed) return "block";
-      for (let i = 0; i < 5; i++)
-        if (s[10] & f.block & (1 << i)) fail("block", "block" + i);
-    }
+  return (
+    s: number[],
+    weekday: number,
+    day: Day,
+    v: Record<string, number>,
+    fail: (key: string, detail?: string) => void,
+  ) => {
     if (checks.has("civil")) {
       if (!recommended.day.includes(weekday)) fail("day", "civil");
       if (!recommended.day.includes(v.day)) fail("day", "vara");
@@ -252,18 +237,87 @@ export function matches(
       if (!recommended.yoga.includes(v.yoga)) fail("yoga");
       if (v.kar > 6 && !(event === 1 && v.kar === 11 && !f.custom)) fail("kar");
     }
-    const personal = personalValues(s, f);
-    if (f.ashtama && personal.house === 8) fail("chandra", "ashtama");
-    if (f.chandra && personal.chandra === false) fail("chandra");
-    if (f.personal && !personal.tara?.good) fail("personal");
-    if (f.personal && f.second && !personal.partner?.good)
-      fail("personal", "second");
     if (
       checks.has("quarter") &&
       (([10, 19].includes(v.star) && s[12] === 1) ||
         (v.star === 27 && s[12] === 4))
     )
       fail("star", "quarter");
+  };
+}
+
+export type Tone = "good" | "bad" | "neutral";
+export function eventRatings(r: any, row: Match) {
+  // Compare even relaxed searches against the occasion's usual Subha criteria.
+  const { event, day } = row;
+  const f = { ...row.settings, subha: true, quarter: event === 1 };
+  const rec = suggestions(r, event, f);
+  const check = eventChecker(r, event, f, rec);
+  const weekday = new Date(day.date + "T12:00:00Z").getUTCDay();
+  return (s: number[], v: Record<string, number>) => {
+    const tones: Record<string, Tone> = {
+      civil: "good",
+      vara: "good",
+      hora: "good",
+      gow: "good",
+      tamil: "good",
+      yoga: "good",
+      tithi: "good",
+    };
+    for (const key of ["star", "month", "rasi", "phase", "kar"])
+      tones[key] = rec[key].includes(v[key]) ? "good" : "neutral";
+    if (event === 9 && !rec.month.includes(v.month)) tones.month = "bad";
+    if (
+      r.events[event].beforeNoon ||
+      (event === 10 &&
+        s[0] >= day.rise &&
+        s[0] < Math.round((day.rise + day.set) / 2))
+    )
+      tones.daylight = "good";
+    check(s, weekday, day, v, (key, detail) => {
+      tones[detail === "civil" || detail === "vara" ? detail : key] = "bad";
+    });
+    if (!v.rasi) tones.rasi = "neutral";
+    return tones;
+  };
+}
+
+export function matches(
+  days: Day[],
+  f: Filters,
+  r: any,
+  event: number,
+  zone: string,
+  city: string,
+  trace?: Trace[],
+) {
+  const recommended = suggestions(r, event, f);
+  const failures: Record<string, number> = {};
+  const checkEvent = eventChecker(r, event, f, recommended);
+  const rows: Match[] = [];
+  const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+  const left = mins(f.from),
+    right = mins(f.to);
+  const selected = Object.entries(f.selected).filter(([, a]) => a.length);
+  function why(s: number[], weekday: number, day: Day, failed?: string[]) {
+    const v = values(s, f, r);
+    let first = "";
+    function fail(key: string, detail = key) {
+      if (!first) first = key;
+      failed?.push(detail);
+    }
+    if (s[10] & f.block) {
+      if (!failed) return "block";
+      for (let i = 0; i < 5; i++)
+        if (s[10] & f.block & (1 << i)) fail("block", "block" + i);
+    }
+    checkEvent(s, weekday, day, v, fail);
+    const personal = personalValues(s, f);
+    if (f.ashtama && personal.house === 8) fail("chandra", "ashtama");
+    if (f.chandra && personal.chandra === false) fail("chandra");
+    if (f.personal && !personal.tara?.good) fail("personal");
+    if (f.personal && f.second && !personal.partner?.good)
+      fail("personal", "second");
     for (const [key, set] of selected)
       if (
         (key === "rasi" && !v.rasi) ||

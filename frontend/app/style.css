@@ -1523,3 +1523,34 @@ header .nav {
   .line.criterion {grid-template-columns: 1fr; gap: 2px;}
   .line.criterion b {text-align: left;}
 }
+.scoreLegend, .birthChoice {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.scoreLegend { margin: 14px 0 8px; }
+.score {
+  display: inline-block;
+  font-size: .84rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+.score i { margin-right: 5px; font-style: normal; font-weight: 800; }
+.score.good { color: #116047; background: #dcf6e9; }
+.score.bad { color: #992835; background: #fee6e6; }
+.score.neutral { color: #765100; background: #fff1b5; }
+.criterion .valueChange { display: block; color: var(--ink); }
+.criterion .valueChange + .valueChange { margin-top: 4px; }
+.criterion .valueChange small { white-space: nowrap; font-size: .8rem; }
+.birthGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.popup label.birthField { color: var(--accent); font-weight: 600; min-width: 0; }
+.birthField select { font-weight: 400; }
+.birthChoice:not(:empty) { margin: 12px 0; background: var(--mist); padding: 12px; border-radius: 12px; }
+.birthChoice p { width: 100%; margin: 0; }
+.birthChoice button { font-size: .87rem; padding: 10px; min-height: 44px; height: auto; }
+.birthChoice button:not([data-slot]) { color: var(--accent); text-decoration: underline; }
+@media(max-width:480px){
+  .birthGrid { grid-template-columns: minmax(0,1fr); gap: 0; }
+}

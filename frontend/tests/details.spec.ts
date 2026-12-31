@@ -69,3 +69,82 @@ test("Time details calculate personal values without enabling filters", async ({
     /Yes|No/,
   );
 });
+
+test("Preview does not save, explicit save persists, forget removes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const open = async () => {
+    await page.locator(".timeRow").first().click();
+    await page.locator("summary").first().click();
+  };
+  const pane = page.locator("details[open]").first();
+  await open();
+  for (const color of ["good", "neutral", "bad"])
+    await expect(
+      pane.locator(".criterion .score." + color).first(),
+    ).toBeVisible();
+  await pane.getByLabel("Birth Nakshatra").selectOption("1");
+  await pane.getByLabel("Birth Paksha").selectOption("1");
+  await pane.getByLabel("Birth Rasi").selectOption("5");
+  await expect(
+    pane.locator(".criterion").filter({ hasText: "Pancha Pakshi" }),
+  ).toHaveCount(1);
+  await expect(pane).toContainText("Vulture");
+  await expect(pane).toContainText(/House \d/);
+  await pane.getByText("This popup only").click();
+  await page.keyboard.press("Escape");
+  await open();
+  await expect(pane.getByLabel("Birth Rasi")).toHaveValue("0");
+  await pane.getByLabel("Birth bird").selectOption("3");
+  await pane.getByLabel("Birth Rasi").selectOption("4");
+  await pane.getByText("Save and use in search").click();
+  await page.reload();
+  await page
+    .locator("aside")
+    .getByText("Personal details", { exact: true })
+    .click();
+  await expect(page.locator("aside").getByLabel("Birth Rasi")).toHaveValue("4");
+  await open();
+  await expect(pane.getByLabel("Birth bird")).toHaveValue("3");
+  await pane.getByText("Forget saved birth details").click();
+  await page.reload();
+  await open();
+  await expect(pane.getByLabel("Birth Rasi")).toHaveValue("0");
+  await expect(pane.getByLabel("Birth bird")).toHaveValue("-1");
+});
+
+test("Ratings follow the event, phase and pada", async ({ request }) => {
+  const { eventRatings, values } = await import("../app/engine");
+  const { rules } = await (await request.get("/api/config")).json();
+  const day = {
+    date: "2027-02-18",
+    previous: 0,
+    rise: 60,
+    set: 780,
+    next: 1440,
+    spans: [],
+  };
+  const s = [120, 180, 10, 2, 6, 3, 1, 1, 1, 0, 0, 4, 1, 0, 0, 11, 2];
+  function tones(event: number) {
+    return eventRatings(rules, {
+      day,
+      settings: defaults,
+      event,
+      times: [],
+      zone: "Asia/Kolkata",
+      city: "Chennai",
+    })(s, values(s, defaults, rules));
+  }
+  expect(tones(4).rasi).toBe("bad");
+  expect(tones(5)).toMatchObject({
+    rasi: "neutral",
+    hora: "good",
+    kar: "good",
+  });
+  expect(tones(1).star).toBe("bad");
+  s[12] = 2;
+  expect(tones(1).star).toBe("good");
+  s[3] = 17;
+  expect(tones(5).hora).toBe("bad");
+});
