@@ -6,7 +6,7 @@ import {
   VEHICLE,
   type Day,
   type Trace,
-} from "../app/engine";
+} from "./baseline9";
 import { profile } from "../app/classify";
 for (const method of ["drik", "vakya"])
   test(
@@ -190,4 +190,21 @@ test("Chennai February vehicle search with Subha disabled in Tamil", async ({
 
   await expect(dialog.locator("details").first()).toContainText("சுக்கிரன்");
   await expect(dialog.locator("details").first()).toContainText("புதன்");
+
+  await page.keyboard.press("Escape");
+  await page
+    .locator("aside")
+    .getByRole("switch", { name: "திருக் பஞ்சாங்க நேரமும் பொருந்த வேண்டும்" })
+    .click();
+  await expect(card.locator(".timeRow")).toContainText("11:44 AM – 12:22 PM");
+  await card.locator(".timeRow").click();
+  await dialog.locator("summary").first().click();
+  const conditional = window
+    .locator("button.score.good")
+    .filter({ hasText: "துவாதசி" });
+  await expect(conditional.first()).toContainText("நிபந்தனைக்குட்பட்டது");
+  await conditional.first().click();
+  await expect(
+    window.locator(".colourReason a[href*='panchangpath.com']"),
+  ).toBeVisible();
 });

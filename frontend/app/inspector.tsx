@@ -1,13 +1,18 @@
+import { yogaRule, yogaLabel } from "./namaYoga";
+import { cityName, zoneName } from "./locations";
 import { ReferencePanel } from "./referencePanel";
 import { compareDay, place } from "./reference";
+import { compare, targets, quarterList, type Decisions } from "./decisions";
 import { useEffect, useState } from "react";
 import {
-  matches,
+  personalValues,
+  supporting,
+  solarKeys,
+  solarLabel,
   festival,
   names,
   values,
   zero,
-  automaticChecks,
   suggestions,
   type Day,
   type Trace,
@@ -78,6 +83,21 @@ export function Inspector({
       });
     return () => controller.abort();
   }, [date, i, city, zone, f.method, valid]);
+  const [audit, setAudit] = useState<{ date: string; data: Decisions[] }>();
+  const configs = [f, profile(f, r, 0), profile(f, r, event)];
+  useEffect(() => {
+    setAudit(undefined);
+    if (!valid || !pair.length) return;
+    const ac = new AbortController();
+    compare(pair, configs, event, city[0], ac.signal)
+      .then((data) => {
+        if (!ac.signal.aborted) setAudit({ date, data });
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setError(true);
+      });
+    return () => ac.abort();
+  }, [date, valid, days, extra, f, event, city, r]);
   const picker = (
     <>
       <label className="inspectDate">
@@ -91,18 +111,19 @@ export function Inspector({
         />
       </label>
       <p>
-        {city[0]} · {zone} · {method} · {r.events[event][ta ? "ta" : "en"]}
+        {cityName(city[0], ta)} · {zoneName(zone, ta)} · {method} ·{" "}
+        {r.events[event][ta ? "ta" : "en"]}
       </p>
     </>
   );
-  if (!valid || !pair.length || !pair[1].spans.length)
+  if (!valid || !pair.length || !pair[1].spans.length || audit?.date !== date)
     return (
       <div className="audit">
         {picker}
         <p>
           {!valid
             ? t("Select a date in 2027", "2027 தேதியைத் தேர்ந்தெடுக்கவும்")
-            : error || pair.length
+            : error || (pair.length && !pair[1].spans.length)
               ? t("Solar data unavailable", "சூரியத் தகவல் இல்லை")
               : t("Calculating…", "கணக்கிடுகிறது…")}
         </p>
@@ -131,21 +152,12 @@ export function Inspector({
     t("General Subha Muhurtham", "பொது சுப முகூர்த்தம்"),
     t("Event-specific Muhurtham", "நிகழ்வு முகூர்த்தம்"),
   ];
-  const traces: Trace[][] = [[], [], []],
-    configs = [f, profile(f, r, 0), profile(f, r, event)];
-  const results = configs.map(
-    (settings, j) =>
-      matches(pair, settings, r, j === 1 ? 0 : event, zone, city[0], traces[j])
-        .rows[0],
-  );
-  const trace = traces[mode],
-    settings = configs[mode],
+  const results = audit.data.slice(0, 3).map((x) => x.rows[0]);
+  const settings = configs[mode],
+    trace = audit.data[mode].trace,
+    keys = audit.data[mode].keys,
     yogams = special(day, r);
-  const keys = automaticChecks(r, mode === 1 ? 0 : event, settings);
   const verified = mode !== 1 && compareDay(city[0], event, day.date);
-  if (verified && settings.reference !== false) keys.push("reference");
-  if (zone !== "Asia/Kolkata" && keys.includes("pitru"))
-    keys.splice(keys.indexOf("pitru"), 1);
   const desc: Record<string, string> = {
     reference: t("Within Drik window", "திருக் பஞ்சாங்க நேரத்திற்குள்"),
     pitru: t("Vehicle · Pitru Paksha (India)", "வாகனம் · பித்ரு பட்சம் (இந்தியா)"),
@@ -160,12 +172,8 @@ export function Inspector({
   };
   n.block.forEach((name, j) => {
     desc["block" + j] = name;
-    if (settings.block & (1 << j)) keys.push("block" + j);
   });
-  for (const k of ["personal", "chandra", "ashtama"] as const)
-    if (settings[k] && (!["chandra", "ashtama"].includes(k) || settings.rasi))
-      keys.push(k);
-  if (settings.personal && settings.second) keys.push("second");
+
   for (const [key, set] of Object.entries(settings.selected))
     if (set.length) {
       desc["filter-" + key] =
@@ -176,11 +184,86 @@ export function Inspector({
           : settings.omit[key]
             ? t("Exclude", "விலக்கு")
             : t("Include", "சேர்"));
-      if (!settings.prefer?.[key]) keys.push("filter-" + key);
     }
   const name = (k: string) => desc[k] || labels[k] || k;
   const rules = mode === 1 ? r.events[0] : r.events[event];
+  function personalLabel(k: string, s: number[]) {
+    if (
+      ![
+        "personal",
+        "second",
+        "chandra",
+        "partnerChandra",
+        "ashtama",
+        "partnerAshtama",
+        "supportPak",
+      ].includes(k)
+    )
+      return "";
+    const f =
+      k === "second" || k.startsWith("partner") || k === "supportPak"
+        ? supporting(settings)
+        : settings;
+    if (k === "supportPak") return option("pak", values(s, f, r).pak);
+    const p = personalValues(s, f, r);
+    const extra = t(" · exception", " · விதிவிலக்கு");
+    if (k === "personal" || k === "second")
+      return p.tara
+        ? option("star", s[2]) +
+            " (" +
+            s[12] +
+            ") · " +
+            p.tara.count +
+            " → " +
+            p.tara.position +
+            (p.tara.exception ? extra : "")
+        : "";
+    return (
+      option("rasi", p.moon) +
+      t(" · house ", " · இடம் ") +
+      p.house +
+      " · " +
+      n.phase[+(s[3] > 15)] +
+      (k.toLowerCase().includes("chandra") && p.exception ? extra : "")
+    );
+  }
   function expected(k: string) {
+    if (k === "karinal" || k === "thaniya") {
+      const months = new Set(
+        trace.map((x) =>
+          x.start < day.rise ? day.priorSolar?.month : day.solar?.month,
+        ),
+      );
+      return (
+        t(
+          "Exclude from sunrise to next sunrise · ",
+          "உதயம் முதல் அடுத்த உதயம் வரை விலக்கு · ",
+        ) +
+        Array.from(months)
+          .map((m) =>
+            m
+              ? option("month", m) +
+                " " +
+                r.policy.solarDays[k][m - 1].join(", ")
+              : "—",
+          )
+          .join(" · ")
+      );
+    }
+    if (["vainasikha", "partner22", "pada88", "partner88"].includes(k)) {
+      const partner = k.startsWith("partner");
+      const a = targets(
+        r,
+        partner ? settings.second : settings.birth,
+        partner ? settings.secondPada : settings.pada,
+      );
+      return (
+        t("Always exclude ", "கட்டாய விலக்கு ") +
+        (k.endsWith("88")
+          ? quarterList(a.quarters, n.star)
+          : option("star", a.star))
+      );
+    }
     if (k.startsWith("filter-")) {
       const key = k.slice(7);
       return settings.selected[key].map((x) => option(key, x)).join(", ");
@@ -194,7 +277,14 @@ export function Inspector({
       return suggestions(r, mode === 1 ? 0 : event, settings)
         .day.map((i) => n.day[i])
         .join(", ");
-    if (["star", "hora", "gow", "tamil", "yoga"].includes(k))
+    if (k === "yoga")
+      return (
+        yogaRule(settings, ta) +
+        (settings.custom
+          ? t(" Indra is also excluded.", " இந்திரனும் விலக்கு.")
+          : "")
+      );
+    if (["star", "hora", "gow", "tamil"].includes(k))
       return suggestions(r, mode === 1 ? 0 : event, settings)
         [k].map(
           (i) =>
@@ -217,8 +307,8 @@ export function Inspector({
         .join(", ");
     if (k === "tithi" && rules.id === 5)
       return t(
-        "1, 2, 3, 5, 6, 8, 10, 11, 13 and Full Moon only",
-        "1, 2, 3, 5, 6, 8, 10, 11, 13 மற்றும் பௌர்ணமி மட்டும்",
+        "1, 2, 3, 5, 6, 8, 10, 11, 13 and Full Moon. Dwadashi requires an eligible star and no mismatches.",
+        "1, 2, 3, 5, 6, 8, 10, 11, 13 மற்றும் பௌர்ணமி. துவாதசிக்கு ஏற்ற நட்சத்திரமும் அனைத்து விதிகளும் பொருந்த வேண்டும்.",
       );
     if (k === "tithi" && rules.tithi.length)
       return rules.tithi.map((v: number) => option(k, v)).join(", ");
@@ -233,14 +323,19 @@ export function Inspector({
     trace.map((x) => ({
       start: x.start,
       end: x.end,
-      value: x.failed.map(name).join(" · "),
+      value: [
+        ...x.failed.map(name),
+        ...(x.tolerated || []).map(
+          (k) => t("Allowed mismatch · ", "அனுமதித்த வேறுபாடு · ") + name(k),
+        ),
+      ].join(" · "),
     })),
   );
   const [year, month, dd] = date.split("-"),
     monthName = new Date(date)
       .toLocaleString("en-US", { month: "long", timeZone: "UTC" })
       .toLowerCase();
-  const celebration = festival({ day, city: city[0], zone, event });
+  const celebration = festival({ day, city: city[0], zone, event }, r);
   const passed = t("Pass", "பொருந்தும்"),
     none = t("No qualifying time", "நேரம் இல்லை");
   return (
@@ -291,15 +386,8 @@ export function Inspector({
             "திருக் ஒப்பீட்டுக்கு முன் தமிழ் விதிகள் மற்றும் வடிகட்டிகள்",
           )}{" "}
           ·{" "}
-          {matches(
-            pair,
-            { ...settings, reference: false },
-            r,
-            event,
-            zone,
-            city[0],
-          )
-            .rows[0]?.times.map((w) =>
+          {audit.data[mode + 3].rows[0]?.times
+            .map((w) =>
               range({
                 start: Math.ceil(w.start / 60) * 60,
                 end: Math.floor(w.end / 60) * 60,
@@ -342,7 +430,9 @@ export function Inspector({
       <h3>
         {types[mode]} ·{" "}
         {results[mode]
-          ? t("Matches", "பொருந்துகிறது")
+          ? results[mode]?.times.some((w) => w.mismatches?.length)
+            ? t("Includes mismatches", "வேறுபாடுகள் உண்டு")
+            : t("Matches", "பொருந்துகிறது")
           : t("Excluded", "விலக்கப்பட்டது")}
       </h3>
       <p>
@@ -377,6 +467,7 @@ export function Inspector({
         </div>
       )}
       {keys.map((k) => {
+        const allowed = trace.some((x) => x.tolerated?.includes(k));
         const failed = trace.filter((x) => x.failed.includes(k));
         const key = k.startsWith("filter-")
           ? k.slice(7)
@@ -391,33 +482,76 @@ export function Inspector({
           trace.map((x) => ({
             start: x.start,
             end: x.end,
-            value:
-              (x.failed.includes(k) ? "✕ " : "✓ ") +
-              (k === "civil" || k === "filter-day"
-                ? n.day[new Date(date).getUTCDay()]
-                : n[key]
-                  ? option(key, values(x.span, settings, r)[key]) +
-                    (key === "hora" && x.span[8] === 1
-                      ? " · " + n.phase[+(x.span[3] > 15)]
-                      : "")
-                  : x.failed.includes(k)
-                    ? t("Blocked", "விலக்கு")
-                    : passed),
+            value: x.tolerated?.includes(k)
+              ? t("Allowed mismatch", "அனுமதித்த வேறுபாடு")
+              : (x.failed.includes(k) ? "✕ " : "✓ ") +
+                ((k === "yoga"
+                  ? yogaLabel(x.span, r, ta, option("yoga", x.span[5]))
+                  : personalLabel(k, x.span)) ||
+                  (k === "karinal" || k === "thaniya"
+                    ? solarLabel(day, x.start, n.month)
+                    : k === "civil" || k === "filter-day"
+                      ? n.day[new Date(date).getUTCDay()]
+                      : [
+                            "vainasikha",
+                            "partner22",
+                            "pada88",
+                            "partner88",
+                          ].includes(k)
+                        ? option("star", x.span[2]) + " (" + x.span[12] + ")"
+                        : n[key]
+                          ? option(key, values(x.span, settings, r)[key]) +
+                            (key === "hora" && x.span[8] === 1
+                              ? " · " + n.phase[+(x.span[3] > 15)]
+                              : "")
+                          : x.failed.includes(k)
+                            ? t("Blocked", "விலக்கு")
+                            : passed)),
           })),
         );
         return (
           <details key={k}>
             <summary>
               <span>{name(k)}</span>
-              <b className={failed.length ? "warn" : "ok"}>
-                {!failed.length
-                  ? passed
-                  : failed.length === trace.length
-                    ? t("Blocked", "விலக்கு")
-                    : t("Partial", "பகுதி")}
+              <b className={failed.length || allowed ? "warn" : "ok"}>
+                {allowed
+                  ? t("Mismatch allowed", "வேறுபாடு அனுமதி")
+                  : !failed.length
+                    ? passed
+                    : failed.length === trace.length
+                      ? t("Blocked", "விலக்கு")
+                      : t("Partial", "பகுதி")}
               </b>
             </summary>
             {expected(k) && <p>{expected(k)}</p>}
+            {k === "yoga" && (
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  settings.classicalYoga ? r.sources.classicalYoga : r.sources.Y
+                }
+              >
+                {settings.classicalYoga
+                  ? t("Muhurta Chintamani 1.34–35", "முகூர்த்த சிந்தாமணி 1.34–35")
+                  : t("Drik Panchang", "திருக் பஞ்சாங்கம்")}{" "}
+                ↗
+              </a>
+            )}
+            {(k === "karinal" || k === "thaniya") && (
+              <a href={r.sources.solarDays} target="_blank" rel="noreferrer">
+                {t("Tamil date table · p. 17", "தமிழ்த் தேதி அட்டவணை · பக்கம் 17")} ↗
+              </a>
+            )}
+            {["vainasikha", "partner22", "pada88", "partner88"].includes(k) && (
+              <a
+                href={r.sources[k.endsWith("88") ? "pada88" : "vainasikha"]}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("Counting reference", "கணக்கீட்டு ஆதாரம்")} ↗
+              </a>
+            )}
             {periods.map((x) => (
               <div className="auditLine" key={x.start}>
                 <span>{x.value}</span>
@@ -437,7 +571,7 @@ export function Inspector({
         ))}
       <div className="auditLine">
         <span>
-          {labels.min} · {settings.min} min
+          {labels.min} · {settings.min} {t("min", "நிமி")}
         </span>
         <b>
           {results[mode]
@@ -459,6 +593,23 @@ export function Inspector({
         ))}
       </details>
       <h3>{t("Daily Panchangam", "தினப் பஞ்சாங்கம்")}</h3>
+      {day.solar && (
+        <p>
+          {solarLabel(day, day.rise, n.month)} ·{" "}
+          {solarKeys
+            .map(
+              (k) =>
+                labels[k] +
+                " " +
+                (r.policy.solarDays[k][day.solar!.month - 1].includes(
+                  day.solar!.number,
+                )
+                  ? t("Yes", "ஆம்")
+                  : t("No", "இல்லை")),
+            )
+            .join(" · ")}
+        </p>
+      )}
       <p>
         {t("Sunrise", "உதயம்")} {time(day.rise)} · {t("Sunset", "அஸ்தமனம்")}{" "}
         {time(day.set)} · {t("Next sunrise", "அடுத்த உதயம்")} {time(day.next)}
@@ -529,7 +680,11 @@ export function Inspector({
             place(city[0])
           }
         >
-          Drik Panchang · {t("Check", "சரிபார்க்கவும்")} {city[0]} ↗
+          {t(
+            "Drik Panchang · Check " + city[0],
+            "திருக் பஞ்சாங்கம் · " + cityName(city[0], true) + " — சரிபார்க்கவும்",
+          )}{" "}
+          ↗
         </a>
         <a
           target="_blank"
@@ -544,7 +699,7 @@ export function Inspector({
             ".html"
           }
         >
-          Prokerala ↗
+          {t("Prokerala", "புரோகேரளா")} ↗
         </a>
       </div>
     </div>

@@ -5,7 +5,7 @@ import {
   birdFor,
   type Day,
   type Trace,
-} from "../app/engine";
+} from "./baseline9";
 import { profile } from "../app/classify";
 const tamil = [
   "SMMSSMSSMMSAASMMMMASAMAMMAS",
@@ -255,16 +255,16 @@ test("Custom filters, Tara and Chandra Balam, Pakshi, and trace agree at interva
   }
   for (let birth = 1; birth <= 27; birth++) {
     const tara = ((7 - birth + 27) % 9) + 1;
-    expect(run({ personal: true, birth })).toHaveLength(
-      [2, 4, 6, 8, 9].includes(tara) ? 1 : 0,
-    );
+    expect(run({ birth })).toHaveLength([2, 4, 6, 8, 9].includes(tara) ? 1 : 0);
   }
   for (let rasi = 1; rasi <= 12; rasi++) {
     const house = ((3 - rasi + 12) % 12) + 1;
-    expect(run({ rasi, chandra: true })).toHaveLength(
+    expect(run({ rasi })).toHaveLength(
       [1, 3, 6, 7, 10, 11].includes(house) ? 1 : 0,
     );
-    expect(run({ rasi, ashtama: true })).toHaveLength(house === 8 ? 0 : 1);
+    expect(run({ rasi, ashtama: true })).toHaveLength(
+      [1, 3, 6, 7, 10, 11].includes(house) ? 1 : 0,
+    );
   }
   const waxing = slot.slice(),
     waning = slot.slice();

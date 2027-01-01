@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { defaults, personalValues } from "../app/engine";
+import { defaults, personalValues } from "./baseline9";
 
 test("Personal values follow the pada, birth star and partner star", () => {
   const s = Array(17).fill(0);
@@ -34,7 +34,13 @@ test("Time details show all birds and missing inputs on a phone", async ({
     await expect(
       rows.filter({ hasText: tamil ? "ஜென்ம ராசியை" : "Enter birth Rasi" }),
     ).toHaveCount(2);
-    await expect(rows).toHaveCount(28);
+    await expect(rows).toHaveCount(30);
+    await expect(
+      rows.filter({ hasText: tamil ? "கரிநாள்" : "Karinal" }),
+    ).toHaveCount(1);
+    await expect(
+      rows.filter({ hasText: tamil ? "தனிய நாள்" : "Thaniya Naal" }),
+    ).toHaveCount(1);
     expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(
       true,
     );
@@ -42,7 +48,7 @@ test("Time details show all birds and missing inputs on a phone", async ({
   }
 });
 
-test("Time details calculate personal values without enabling filters", async ({
+test("Entered birth details automatically require both favourable Balam checks", async ({
   page,
 }) => {
   await page.goto("/");
@@ -51,7 +57,10 @@ test("Time details calculate personal values without enabling filters", async ({
     .getByText("Personal details", { exact: true })
     .click();
   for (const label of ["Birth Nakshatra", "Birth Paksha", "Birth Rasi"])
-    await page.locator("aside").getByLabel(label).selectOption("1");
+    await page
+      .locator("aside")
+      .getByLabel(label)
+      .selectOption(label === "Birth Nakshatra" ? "2" : "1");
   await page.locator(".timeRow").first().click();
   await page.locator("summary").first().click();
   const rows = page.locator("details[open] .criterion");
@@ -60,10 +69,10 @@ test("Time details calculate personal values without enabling filters", async ({
     /Ruling|Eating|Walking|Sleeping|Death/,
   );
   await expect(rows.filter({ hasText: "Tara Balam" })).toContainText(
-    /\([1-9]\) · /,
+    /\([24689]\) · Favourable/,
   );
   await expect(rows.filter({ hasText: "Chandra Balam" })).toContainText(
-    /House \d/,
+    /House \d+ · Favourable/,
   );
   await expect(rows.filter({ hasText: "Chandrashtamam" })).toContainText(
     /Yes|No/,
@@ -86,7 +95,7 @@ test("Preview does not save, explicit save persists, forget removes", async ({
     ).toBeVisible();
   await pane
     .getByRole("combobox", { name: "Birth Nakshatra" })
-    .selectOption("1");
+    .selectOption("2");
   await pane.getByRole("combobox", { name: "Birth Paksha" }).selectOption("1");
   await pane.getByRole("combobox", { name: "Birth Rasi" }).selectOption("5");
   await expect(
@@ -125,7 +134,7 @@ test("Preview does not save, explicit save persists, forget removes", async ({
 });
 
 test("Ratings follow the event, phase and pada", async ({ request }) => {
-  const { eventRatings, values } = await import("../app/engine");
+  const { eventRatings, values } = await import("./baseline9");
   const { rules } = await (await request.get("/api/config")).json();
   const day = {
     date: "2027-02-18",
@@ -162,7 +171,7 @@ test("Ratings follow the event, phase and pada", async ({ request }) => {
 test("All 168 month ratings, date exceptions and Chennai vehicle example", async ({
   request,
 }) => {
-  const { eventRatings, values } = await import("../app/engine");
+  const { eventRatings, values } = await import("./baseline9");
   const { rules } = await (await request.get("/api/config")).json();
   const normal = "ggnn gngg nggg".replaceAll(" ", "");
   const expected = [

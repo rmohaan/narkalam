@@ -150,16 +150,6 @@ public class Planner {
     SpringApplication.run(Planner.class, args);
   }
 
-  @GetMapping("/api/config")
-  public Object config() {
-    return Map.of(
-      "rules",
-      store.snapshot().rules(),
-      "zones",
-      List.of("Asia/Kolkata")
-    );
-  }
-
   @GetMapping("/api/calendar")
   public Object calendar(
     @RequestParam double lat,

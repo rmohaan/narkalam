@@ -2,7 +2,7 @@
   "schema": 1,
   "engine": "v1.8",
   "rules": {
-    "sources": {
+    "sources": {"drishtiFeb": "https://drishtiapp.in/muhurta/results?ceremony=vehicle_purchase&place=Coimbatore%2C+Tamil+Nadu&lat=11.00555&lon=76.96612&tz=5.5&month=2027-02", "panchangPath": "https://panchangpath.com/muhurta/shubha-dates/#vehicle", "jyotishVanii": "https://jyotishvanii.com/tools/shubh-muhurat/vehicle?place=Coimbatore%2C+Tamil+Nadu%2C+India&lat=11.00555&lon=76.96612&tz=Asia%2FKolkata&month=2027-02",
       "B": "https://vedicpupil.in/library/books/brihat-samhita/chapter-100",
       "M": "https://www.drikpanchang.com/shubh-dates/info/choosing-auspicious-marriage-date.html",
       "N": "https://www.drikpanchang.com/panchang/nakshatra/auspicious-marriage-nakshatra.html",

@@ -63,6 +63,10 @@ test("change methods and filter individual windows", async ({ page }) => {
   await page.getByText("Horai", { exact: true }).click();
   await page.getByRole("button", { name: "Venus", exact: true }).click();
   await page.getByText("Apply filter").click();
+  // The January Venus window is on Thai 1.
+  await expect(page.getByText("No matching times")).toBeVisible();
+  await page.locator("aside").getByText("Days to avoid").click();
+  await page.locator("aside").getByLabel("Karinal").uncheck();
   await page.locator(".timeRow").first().click();
   await page.locator("summary").first().click();
   await expect(page.locator("details[open]")).toContainText("Venus");

@@ -1,3 +1,4 @@
+import { cityName } from "./locations";
 import { compareDay, drikLink, ranges, place } from "./reference";
 import type { Match } from "./engine";
 export function ReferencePanel({
@@ -50,7 +51,9 @@ export function ReferencePanel({
 
   return (
     <section className="referencePanel">
-      <strong>Drik Panchang · {city}</strong>
+      <strong>
+        {t("Drik Panchang", "திருக் பஞ்சாங்கம்")} · {cityName(city, ta)}
+      </strong>
       {comparison ? (
         <>
           <p>
@@ -115,7 +118,7 @@ export function ReferencePanel({
             date.slice(0, 7)
           }
         >
-          Drishti · Coimbatore ↗
+          {t("Drishti", "திருஷ்டி")} · {cityName(city, ta)} ↗
         </a>
       )}
     </section>

@@ -1579,3 +1579,80 @@ header .nav {
 .referencePanel .links {display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;}
 .referencePanel a {color: var(--accent); font-weight:600;}
 .refStatus {font-size:.88rem;color:var(--muted);margin:10px 0 14px;}
+.relax { padding: 12px 0; border-top: 1px solid var(--border, #ebe7f1); }
+.relax .tick {align-items:flex-start; line-height:1.45; font-weight:600}
+.relax input {flex:none; margin-top:3px}
+.relax small {display:block; margin:5px 0 0 28px; color:var(--muted); line-height:1.5}
+.summary .mismatch, .times .mismatch, .popup .mismatch {background:#fff2d6; color:#814400; border-radius:6px; padding:3px 6px; overflow-wrap:anywhere}
+.strictRule {margin:8px 0 14px; font-size:.86rem; line-height:1.6; color:#713d31; background:#fff6ed; border-radius:8px; padding:10px; overflow-wrap:anywhere}
+.birthField select,.section select {min-width:0;max-width:100%}
+
+/* Give longer Tamil place names their own row on narrow screens. */
+:lang(ta) .finder .field:nth-child(2) b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  :lang(ta) .finder .field:nth-child(2),
+  :lang(ta) .finder .field:nth-child(3) {
+    grid-column: 1 / -1;
+    border-right: 0;
+  }
+  :lang(ta) .finder .field:nth-child(2) {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px !important;
+  }
+}
+
+.detailMinimum {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.popup .detailMinimum label:not(.tick) {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 5px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.detailMinimum select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  background-color: white;
+  font-size: .9rem;
+  min-height: 44px;
+}
+.detailMinimum small { color: var(--muted); }
+.durationStatus:not(:empty) { padding: 12px; border-radius: 10px; background: var(--mist); }
+
+.supportFields {
+  border-block: 1px solid #e6e2ee;
+  padding-block: .6rem;
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+}
+.profileAction {
+  display: block;
+  text-align: left;
+  color: #594386;
+  font-weight: 600;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.supportFields select { max-width: 100%; }
+
+.yogaMode {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .45rem;
+  margin-block: .5rem;
+}
+.yogaMode select { width: 100%; min-width: 0; }
+.yogaMode small { line-height: 1.5; font-weight: 400; }

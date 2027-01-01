@@ -8,8 +8,8 @@
 </dependencies>
 <build>
 <resources>
-<resource><directory>../frontend/app</directory><includes><include>tamil-nadu.json</include></includes></resource>
-<resource><directory>../data</directory><includes><include>rules.json</include></includes></resource>
+<resource><directory>../frontend/app</directory><includes><include>tamil-nadu.json</include><include>drik-2027.json</include></includes></resource>
+<resource><directory>../data</directory><includes><include>rules.json</include><include>policy.json</include></includes></resource>
 <resource><directory>src/main/resources</directory></resource>
 <resource><directory>../frontend/out</directory><targetPath>static</targetPath></resource>
 </resources>

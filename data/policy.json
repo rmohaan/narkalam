@@ -1,0 +1,26 @@
+{
+  "version":14,
+  "namaYoga":{
+    "openingGhatis":{"1":3,"6":6,"9":5,"10":6,"13":9,"15":3},
+    "half":19,"secondsPerGhati":1440,
+    "source":"https://nithinpalal.com/granthalaya/jyotisha/muhurta-cintamani/1",
+    "unitSource":"https://www.drikpanchang.com/utilities/vedic-time/vedic-time-ishtakala.html?lang=en"
+  },
+  "solarDays":{
+    "karinal":[[6,15],[7,16,17],[1,6],[2,10,20],[2,9,28],[16,29],[6,20],[1,10,17],[6,9,11],[1,2,3,11,17],[15,16,17],[6,15,19]],
+    "thaniya":[[3,20],[22],[22,27],[7,20],[7,18],[9,26],[8],[14,20],[8,26],[8,15],[15,24],[18,24]],
+    "source":"https://astrodevaraj.com/pdf/Our%20Software%20Some%20Screenshot%20%20%28Tamil%29.pdf#page=17",
+    "karinalSource":"https://www.jothidaragasiyam.com/articles/karinaal",
+    "monthSource":"https://www.jothidaragasiyam.com/articles/tamil-months"
+  },
+  "vehicle":{"conditionalTithi":[12],"weekdays":[1,3,4,5],"pitru":["2027-09-16","2027-09-30"]},
+  "common":{"blockedDays":[2,6],"fallbackDays":[1,3,4,5],"blockedTithi":[4,9,14],"yoga":[2,3,4,5,7,8,11,12,14,16,18,20,21,22,23,24,25,26],"tamil":[1,2],"kar":[1,2,3,4,5,6]},
+  "marriage":{"blockedPada":{"10":1,"19":1,"27":4},"extraKarana":11},
+  "personal":{"waxingHouses":[2,5,9],"secondRoundBlockedPada":{"3":1,"5":4,"7":3},
+  "taraReference":"https://panchangbodh.com/tara-bala","moonReference":"https://www.mypanchang.com/interpret.html",
+  "tara":[2,4,6,8,9],"chandra":[1,3,6,7,10,11],"vainasikha":22,"quarter":88,
+  "source":"https://www.scribd.com/document/698619781/Kalaprakasika-1982-Edition-by-N-Iyer-text",
+  "secondary":"https://storage.yandexcloud.net/j108/library/o28vzqko/Ernst_Wilhelm_-_Classical_Muhurta.pdf#page=248"},
+  "tolerance":{"percent":20,"maximum":4,"eligible":["personal","second","chandra","partnerChandra","filter-rasi","filter-star","filter-tithi","filter-kar","filter-yoga","filter-month","filter-tamil","filter-hora","filter-gow","filter-pak","filter-phase"]},
+  "festival":{"Chennai":{"2027-10-09":[5,10],"2027-05-09":[6,7]}}
+}

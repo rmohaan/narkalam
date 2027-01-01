@@ -19,3 +19,5 @@ The scripts target v1.2 and v1.3 snapshots with 16 fields per span and v1.4 thro
 ## Rollback
 
 Before switching the future v2 application, retain the verified file, back up the target and stop writes. On an import failure the transaction rolls back. After cutover, freeze and reconcile any new database writes before starting the v1 app on the retained snapshot. Do not overwrite a newer file with the older snapshot without reconciliation.
+
+The import also runs DDL/005_policy.sql and DML/006_policy.sql. Keep data/policy.json with the snapshot. Reimporting an identical (astronomical engine, policy version) pair is safe. A different policy under the same version aborts the transaction. Event preferences remain in the occasion table. The offline published calendar and Java implementations are still application resources.

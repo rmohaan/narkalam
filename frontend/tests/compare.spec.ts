@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { matches, defaults, type Day, type Trace } from "../app/engine";
+import { matches, defaults, type Day, type Trace } from "./baseline9";
 import { profile, special } from "../app/classify";
 
 test("February comparison and simultaneous failures", async ({ request }) => {

@@ -9,4 +9,6 @@ DO $$ BEGIN IF (SELECT count(*) FROM staging)<>1 THEN RAISE EXCEPTION 'Expected 
 \ir DML/002_seed.sql
 \ir migration/003_import.sql
 \ir migration/004_verify.sql
+\ir DDL/005_policy.sql
+\ir DML/006_policy.sql
 COMMIT;

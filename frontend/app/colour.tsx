@@ -1,3 +1,4 @@
+import { yogaRule } from "./namaYoga";
 import { useState, useId } from "react";
 import { festival, suggestions, type Tone, type Match } from "./engine";
 
@@ -66,9 +67,47 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
   };
   function rule() {
     switch (k) {
+      case "karinal":
+      case "thaniya": {
+        if (k === "karinal") refs.add("karinal");
+        const months = [
+          ...new Set([row.day.solar?.month, row.day.priorSolar?.month]),
+        ].filter((m): m is number => !!m);
+        return (
+          explain(
+            "The Tamil date runs from sunrise to sunrise. The solar sign just before sunset sets the month. Listed dates are unfavourable even when the filter is off.",
+            "தமிழ்த் தேதி சூரிய உதயம் முதல் அடுத்த உதயம் வரை. அஸ்தமனத்திற்கு முன் சூரியன் இருக்கும் ராசி மாதத்தை நிர்ணயிக்கும். வடிகட்டியை அணைத்தாலும் பட்டியலில் உள்ள தேதிகள் சாதகமில்லை.",
+            "solarDays",
+            "solarMonth",
+          ) +
+          " " +
+          months
+            .map(
+              (m) =>
+                option("month", m) +
+                " " +
+                r.policy.solarDays[k][m - 1].join(", "),
+            )
+            .join(" · ")
+        );
+      }
+      case "vainasikha":
+        return explain(
+          "Count the birth star as one. The entire 22nd star is excluded even when Tara Balam is favourable or mismatches are allowed.",
+          "ஜென்ம நட்சத்திரத்தை ஒன்று என எண்ணி 22வது நட்சத்திரம் முழுவதும் கட்டாயமாக விலக்கப்படும்.",
+          "vainasikha",
+          "pada88",
+        );
+      case "pada88":
+        return explain(
+          "Count the birth quarter as one across 108 quarters. The 88th is always excluded. Unknown birth Pada excludes all four possible targets.",
+          "ஜென்ம பாதத்தை ஒன்று என எண்ணி 108 பாதங்களில் 88வது பாதம் கட்டாய விலக்கு. பிறந்த பாதம் தெரியாவிட்டால் சாத்தியமான நான்கும் விலக்கப்படும்.",
+          "vainasikha",
+          "pada88",
+        );
       case "month": {
         refs.add("months");
-        const fest = festival(row);
+        const fest = festival(row, r);
         if (fest)
           return fest === "vijaya"
             ? explain(
@@ -225,10 +264,12 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
       case "tithi":
         if (row.event === 5)
           return explain(
-            "Vehicle rule based on the 2027 comparison. Exclude 4, 7, 9, 12, 14 and new moon. Drishti’s three-city list uses a stricter subset.",
-            "2027 ஒப்பீட்டின் அடிப்படையில் வாகனத்திற்கு 4, 7, 9, 12, 14 மற்றும் அமாவாசை விலக்கு. Drishti மூன்று நகரப் பட்டியலில் கூடுதல் விதிகள் உள்ளன.",
+            "Exclude 4, 7, 9, 14 and new moon. Dwadashi is conditional in either fortnight. It requires an eligible vehicle star and every active check to pass, including Drik overlap when required. No mismatches are allowed.",
+            "4, 7, 9, 14 மற்றும் அமாவாசை விலக்கு. இரு பிறைகளிலும் துவாதசிக்கு ஏற்ற நட்சத்திரமும் அனைத்து செயலில் உள்ள விதிகளும் பொருந்த வேண்டும். தேர்வு செய்திருந்தால் திரிக் நேரமும் பொருந்த வேண்டும். எந்த விலக்கும் இல்லை.",
             "drikVehicle",
-            "drishtiVehicle",
+            "drishtiFeb",
+            "panchangPath",
+            "jyotishVanii",
           );
         return rec.tithi.length
           ? explain(
@@ -244,10 +285,12 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
             );
       case "yoga":
         return (
+          yogaRule(f, ta) +
+          " " +
           explain(
-            "The planner applies the Subha Nama Yoga list. Favourable Yogas",
-            "சுப நாமயோகப் பட்டியலில் ஏற்றவை",
-            "Y",
+            "Light green includes permitted portions. Always eligible under this check",
+            "அனுமதிக்கப்பட்ட பகுதிகளும் வெளிர் பச்சை. இவ்விதியில் முழு நேரமும் ஏற்றவை",
+            ...(f.classicalYoga ? ["classicalYoga", "ghati"] : ["Y"]),
           ) +
           " · " +
           list("yoga")
@@ -270,20 +313,34 @@ function Reason({ criterion: k, ta, row, r, option, tone }: Props) {
         );
       case "pak":
         return explain(
-          "The bird’s activity follows the local schedule and current phase. Ruling and eating are favourable, walking neutral, sleeping and death unfavourable.",
-          "உள்ளூர் நேரமும் அன்றைய பிறையும் பட்சியின் தொழிலைத் தீர்மானிக்கும். அரசு, ஊண் சாதகம். நடை நடுநிலை. துயில், சாவு சாதகமில்லை.",
+          "Nithra uses local clock boundaries at 6:00, 8:25, 10:49, 1:13 and 3:37, repeated every 12 hours. The weekday and lunar phase select the table. Ruling and eating are favourable, walking neutral, sleeping and death unfavourable.",
+          "நித்ரா அட்டவணையில் காலை 6:00, 8:25, 10:49, மதியம் 1:13, 3:37 என 12 மணி நேரத்திற்கு ஒருமுறை நேரங்கள் மீண்டும் வரும். கிழமையும் பிறையும் பட்சியின் தொழிலைத் தீர்மானிக்கும். அரசு, ஊண் சாதகம். நடை நடுநிலை. துயில், சாவு சாதகமில்லை.",
           "pakshi",
         );
       case "tara":
         return explain(
-          "Count inclusively from the birth star in cycles of nine. Positions 2, 4, 6, 8 and 9 are favourable.",
-          "ஜென்ம நட்சத்திரம் முதல் ஒன்பது வீதம் எண்ணுக. 2, 4, 6, 8, 9 சாதகம்.",
+          "Count inclusively from the birth star in cycles of nine. Positions 2, 4, 6, 8 and 9 are favourable." +
+            (f.balamExceptions === false
+              ? " Exceptions are off."
+              : " For 3, 5 and 7, round one fails. Round two excludes only transit Padas 1, 4 and 3 respectively. Round three passes. The 22nd star and 88th Pada still apply."),
+          "ஜென்ம நட்சத்திரம் முதல் ஒன்பது வீதம் எண்ணுக. 2, 4, 6, 8, 9 சாதகம்." +
+            (f.balamExceptions === false
+              ? " விதிவிலக்குகள் இல்லை."
+              : " 3, 5, 7 முதல் சுற்றில் விலக்கு. இரண்டாம் சுற்றில் முறையே அன்றைய 1, 4, 3 ஆம் பாதங்கள் மட்டும் விலக்கு. மூன்றாம் சுற்றில் அனுமதி. 22ஆம் நட்சத்திரம், 88ஆம் பாதம் எப்போதும் விலக்கு."),
+          "taraReference",
           "bala",
         );
       case "moon":
         return explain(
-          "Count from the birth Rasi to the Moon’s current sign. Houses 1, 3, 6, 7, 10 and 11 are favourable.",
-          "ஜென்ம ராசி முதல் சந்திர ராசி வரை எண்ணுக. 1, 3, 6, 7, 10, 11 சாதகம்.",
+          "Count from the birth Rasi to the Moon’s current sign. Houses 1, 3, 6, 7, 10 and 11 are favourable." +
+            (f.balamExceptions === false
+              ? " Exceptions are off."
+              : " Our waxing Moon exception adds 2, 5 and 9 only. House 8 never qualifies."),
+          "ஜென்ம ராசி முதல் சந்திர ராசி வரை எண்ணுக. 1, 3, 6, 7, 10, 11 சாதகம்." +
+            (f.balamExceptions === false
+              ? " விதிவிலக்குகள் இல்லை."
+              : " வளர்பிறையில் மட்டும் 2, 5, 9 கூடுதலாக அனுமதி. 8க்கு விதிவிலக்கு இல்லை."),
+          "moonReference",
           "bala",
         );
       case "eighth":

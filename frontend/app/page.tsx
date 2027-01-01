@@ -27,19 +27,28 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "../components/ui/button";
-import { birthInputs, birthKey, storedBirth, type Birth } from "./birth";
+import {
+  birthInputs,
+  birthKey,
+  storedBirth,
+  type Birth,
+  hasSupport,
+  switchRoles,
+} from "./birth";
 import { ColourValue } from "./colour";
 import { compareDay } from "./reference";
 import { ReferencePanel } from "./referencePanel";
+import { evaluate, targets, quarterList, type Decisions } from "./decisions";
 import { Inspector } from "./inspector";
+import { yogaMode, opening, yogaLabel } from "./namaYoga";
 import { eventSelection, profile, special, yogamNames } from "./classify";
 import { branding } from "./branding";
 import { Mark, Scene } from "./scene";
 import {
-  eventRatings,
+  solarKeys,
+  solarLabel,
   type Tone,
   VEHICLE,
-  ruleVersion,
   type Filters,
   type Match,
   type Day,
@@ -48,12 +57,13 @@ import {
   names,
   zero,
   birdFor,
-  matches,
+  supporting,
   suggestions,
   personalValues,
   values,
 } from "./engine";
 
+import { cityName, matchesCity, zoneName } from "./locations";
 import locations from "./tamil-nadu.json";
 const cities = locations as [string, number, number, string][];
 const start = {
@@ -70,14 +80,17 @@ const id = (r: Match) =>
     r.city,
     r.zone,
     r.event,
+    r.ratingEvent ?? r.event,
     r.settings.method,
     r.times.map((t) => [t.start, t.end].join("-")).join("/"),
   ].join(":");
 function Popup({
+  ta,
   title,
   children,
   close,
 }: {
+  ta: boolean;
   title: string;
   children: ReactNode;
   close: () => void;
@@ -89,7 +102,7 @@ function Popup({
         <Dialog.Content aria-describedby={undefined} className="popup">
           <div className="modalHead">
             <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close aria-label="Close">
+            <Dialog.Close aria-label={ta ? "மூடு" : "Close"}>
               <X size={22} />
             </Dialog.Close>
           </div>
@@ -135,17 +148,20 @@ export default function Page() {
     [query, Q] = useState(start),
     [draft, D] = useState(start),
     [f, F] = useState<Filters>(defaults);
+  const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
+  const [showSupport, setShowSupport] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
   const [preview, setPreview] = useState<Birth>(birthInputs(defaults));
   const [choice, setChoice] = useState<
     "idle" | "ask" | "local" | "saved" | "error"
   >("idle");
   const [remembered, remember] = useState<Birth | null>(null);
   const [modal, M] = useState(""),
-    [detail, show] = useState<Match>(),
+    [opened, show] = useState<Match>(),
     [saved, S] = useState<Match[]>([]),
     [days, A] = useState<Day[]>([]),
-    [busy, B] = useState(true),
-    [error, E] = useState(false),
+    [loadingCalendar, B] = useState(true),
+    [calendarError, E] = useState(false),
     [retry, R] = useState(0);
   const [prefer, preferSet] = useState(false);
   const [applyEvent, auto] = useState(false),
@@ -183,9 +199,24 @@ export default function Page() {
     pak: t("Pancha Pakshi", "பஞ்சபட்சி"),
     tithi: t("Tithi", "திதி"),
     phase: t("Moon phase", "பிறை"),
+    karinal: t("Karinal", "கரிநாள்"),
+    thaniya: t("Thaniya Naal", "தனிய நாள்"),
     block: t("Excluded periods", "விலக்கிய நேரங்கள்"),
     daylight: t("Before local midday", "நண்பகலுக்கு முன்"),
     min: t("Minimum duration", "குறைந்தபட்ச நேரம்"),
+    vainasikha: t("22nd Nakshatra · Vainasikha", "22வது நட்சத்திரம் · வைநாசிகம்"),
+    pada88: t("88th Pada", "88வது பாதம்"),
+    partnerChandra: t("Supporting Chandra Balam", "துணையின் சந்திர பலம்"),
+    partnerAshtama: t("Supporting Chandrashtamam", "துணையின் சந்திராஷ்டமம்"),
+    supportPak: t("Supporting Pakshi", "துணையின் பட்சி"),
+    partner22: t("Partner · 22nd Nakshatra", "துணை · 22வது நட்சத்திரம்"),
+    partner88: t("Partner · 88th Pada", "துணை · 88வது பாதம்"),
+    second: t("Partner’s Tara Balam", "துணையின் தாராபலம்"),
+    ashtama: t("Chandrashtamam", "சந்திராஷ்டமம்"),
+    reference: t("Drik overlap", "திருக் நேரம்"),
+    pitru: t("Pitru Paksha", "பித்ரு பட்சம்"),
+    quarter: t("Marriage Pada", "திருமணப் பாதம்"),
+    avoidLagna: t("Excluded Lagna", "விலக்கிய லக்னம்"),
     personal: t("Tara Balam", "தாராபலம்"),
   };
   const locale = ta ? "ta-IN" : "en-GB";
@@ -206,7 +237,7 @@ export default function Page() {
       const stored = storedBirth();
       if (stored) {
         remember(stored);
-        F((current) => ({ ...current, ...stored, second: 0 }));
+        F((current) => ({ ...current, ...stored }));
       }
     } catch {}
   }, []);
@@ -275,22 +306,123 @@ export default function Page() {
         : [],
     [days, r, mode],
   );
-  const { rows, failures, missing } = useMemo(
-    () =>
-      r
-        ? matches(
-            days,
-            mode === 1 || mode === 2
-              ? profile(f, r, mode === 1 ? 0 : query.event)
-              : f,
-            r,
-            mode === 1 ? 0 : query.event,
-            query.city[3],
-            query.city[0],
-          )
-        : { rows: [], failures: {}, missing: 0 },
-    [days, f, r, query, mode],
+  const request = useMemo(
+    () => ({ days, query, f, mode, r, retry }),
+    [days, query, f, mode, r, retry],
   );
+  const [response, respond] = useState<{
+    request: typeof request;
+    data?: Decisions;
+  }>();
+  useEffect(() => {
+    if (!r || loadingCalendar || calendarError || days.length < 2 || mode === 3)
+      return;
+    const ac = new AbortController();
+    const settings =
+      mode === 1 || mode === 2
+        ? profile(f, r, mode === 1 ? 0 : query.event)
+        : f;
+    evaluate(
+      days,
+      settings,
+      mode === 1 ? 0 : query.event,
+      query.city[0],
+      ac.signal,
+      false,
+      query.event,
+    )
+      .then((data) => {
+        if (!ac.signal.aborted) respond({ request, data });
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) respond({ request });
+      });
+    return () => ac.abort();
+  }, [request, loadingCalendar, calendarError]);
+  const current = response?.request === request ? response : undefined;
+  const busy = loadingCalendar || (!calendarError && mode !== 3 && !current);
+  const error = calendarError || !!(current && !current.data);
+  const rows = current?.data?.rows || [],
+    failures = current?.data?.failures || {};
+  // A search result is live. A bookmark keeps its original times until an
+  // explicit duration edit requests a new evaluation for that saved date.
+  const [editedMinimum, setEditedMinimum] = useState<number>();
+  const savedDetail = !!opened && !days.includes(opened.day);
+  const bookmarkRequest = useMemo(() => {
+    if (
+      !opened ||
+      modal !== "details" ||
+      !savedDetail ||
+      editedMinimum === undefined
+    )
+      return;
+    const settings = {
+      ...defaults,
+      ...opened.settings,
+      ...birthInputs(f),
+      bird: opened.settings.selected.pak?.length
+        ? opened.settings.bird
+        : f.bird,
+      supportPak: !!opened.settings.supportPak && birdFor(supporting(f)) >= 0,
+      min: editedMinimum,
+    };
+    return { opened, settings };
+  }, [opened, modal, savedDetail, editedMinimum, f, query.event, remembered]);
+  const [bookmarkReply, setBookmarkReply] = useState<{
+    request: typeof bookmarkRequest;
+    data?: Decisions;
+  }>();
+  useEffect(() => {
+    if (!bookmarkRequest) return;
+    const ac = new AbortController();
+    const { opened, settings } = bookmarkRequest;
+    evaluate(
+      [opened.day],
+      settings,
+      opened.event,
+      opened.city,
+      ac.signal,
+      false,
+      opened.ratingEvent,
+    )
+      .then((data) => {
+        if (!ac.signal.aborted)
+          setBookmarkReply({ request: bookmarkRequest, data });
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setBookmarkReply({ request: bookmarkRequest });
+      });
+    return () => ac.abort();
+  }, [bookmarkRequest]);
+  const bookmarkCurrent =
+    bookmarkRequest && bookmarkReply?.request === bookmarkRequest
+      ? bookmarkReply
+      : undefined;
+  const detailBusy = savedDetail ? !!bookmarkRequest && !bookmarkCurrent : busy;
+  const detailError = savedDetail
+    ? !!bookmarkCurrent && !bookmarkCurrent.data
+    : error;
+  const detail =
+    opened &&
+    (savedDetail && !bookmarkRequest
+      ? opened
+      : ((savedDetail
+          ? bookmarkCurrent?.data?.rows[0]
+          : rows.find((row) => row.day.date === opened.day.date)) ?? {
+          ...opened,
+          settings: bookmarkRequest?.settings ?? {
+            ...opened.settings,
+            min: f.min,
+          },
+          times: [],
+        }));
+  function changeMinimum(min: number) {
+    // Preserve the active comparison profile and all other search filters.
+    if (savedDetail) setEditedMinimum(min);
+    F((prev) => ({ ...prev, min }));
+    C(8);
+  }
+  const missing = days.slice(1).filter((day) => !day.spans.length).length;
   const list = sort
     ? [...rows].sort(
         (a, b) =>
@@ -301,7 +433,13 @@ export default function Page() {
   const rec = r ? suggestions(r, query.event, f) : {};
   function patch(x: Partial<Filters>) {
     setMode(0);
-    F({ ...f, ...x });
+    const next = { ...f, ...x };
+    if (!next.rasi && !next.secondRasi) next.ashtama = false;
+    if (birdFor(supporting(next)) < 0) next.supportPak = false;
+    if (birdFor(next) < 0 && next.selected.pak?.length)
+      next.selected = { ...next.selected, pak: [] };
+    setProfileMessage("");
+    F(next);
     C(8);
   }
   const visibleSaved = saved.filter((x) =>
@@ -312,10 +450,7 @@ export default function Page() {
       ...row,
       settings: {
         ...row.settings,
-        birth: 0,
-        half: 0,
-        second: 0,
-        rasi: 0,
+        ...birthInputs(defaults),
         bird: row.settings.selected.pak?.length ? birdFor(row.settings) : -1,
       },
     };
@@ -334,16 +469,12 @@ export default function Page() {
     M(k);
   }
   function view(row: Match) {
+    setShowSupport(hasSupport(f) || query.event === 2);
+    setEditedMinimum(undefined);
     setPreview({
       ...birthInputs(f),
       bird:
         birdFor(f) < 0 && row.settings.bird >= 0 ? row.settings.bird : f.bird,
-      second:
-        row.event === 2
-          ? query.event === 2
-            ? f.second
-            : remembered?.second || 0
-          : 0,
     });
     setChoice("idle");
     show(row);
@@ -362,9 +493,14 @@ export default function Page() {
   const filterCount =
     Object.values(f.selected).filter((a) => a.length).length +
     Number(f.subha) +
-    Number(f.personal) +
-    Number(f.chandra) +
+    Number(!!f.birth) +
+    Number(!!f.second && f.requireSupport !== false) +
+    Number(!!f.secondRasi && f.requireSupport !== false) +
+    Number(!!f.supportPak) +
+    Number(!!f.rasi) +
+    Number(!!f.relaxed) +
     Number(f.ashtama) +
+    solarKeys.filter((k) => f[k] !== false).length +
     n.block.filter((_, i) => f.block & (1 << i)).length;
   const menu = (k: string, txt: string, children: ReactNode) => (
     <div className="groupBox">
@@ -396,6 +532,42 @@ export default function Page() {
       </button>
     );
   }
+  const unknown = t(
+    "Unknown · all possible quarters",
+    "தெரியாது · சாத்தியமான எல்லாப் பாதங்களும்",
+  );
+  const padaLabel = (partner: boolean) =>
+    partner
+      ? t("Partner’s Pada", "துணையின் பாதம்")
+      : t("Birth Pada", "ஜென்ம பாதம்");
+  function padaPicker(partner = false) {
+    const star = partner ? f.second : f.birth,
+      key = partner ? "secondPada" : "pada";
+    if (!star || !r) return null;
+    const a = targets(r, star, f[key]);
+    return (
+      <>
+        <label>
+          {padaLabel(partner)}
+          <select
+            value={f[key] || 0}
+            onChange={(e) => patch({ [key]: Number(e.target.value) })}
+          >
+            <option value="0">{unknown}</option>
+            {[1, 2, 3, 4].map((i) => (
+              <option key={i}>{i}</option>
+            ))}
+          </select>
+        </label>
+        <p className="strictRule">
+          {t("Always excluded", "கட்டாய விலக்கு")} · {labels.vainasikha} —{" "}
+          {option("star", a.star)}
+          <br />
+          {labels.pada88} — {quarterList(a.quarters, n.star)}
+        </p>
+      </>
+    );
+  }
   function stars(which: "birth" | "second", label: string) {
     return (
       <label>
@@ -405,8 +577,7 @@ export default function Page() {
           onChange={(e) =>
             patch({
               [which]: +e.target.value,
-              personal:
-                which === "birth" && !+e.target.value ? false : f.personal,
+              [which === "birth" ? "pada" : "secondPada"]: 0,
             })
           }
         >
@@ -423,6 +594,7 @@ export default function Page() {
   const birth = (
     <>
       {stars("birth", t("Birth Nakshatra", "ஜென்ம நட்சத்திரம்"))}
+      {padaPicker()}
       <label>
         {t("Birth Paksha", "பிறந்த பிறை")}
         <select
@@ -436,6 +608,43 @@ export default function Page() {
       </label>
     </>
   );
+  function minimumDuration(value: number, change: (minutes: number) => void) {
+    return (
+      <label>
+        {labels.min}
+        <select value={value} onChange={(e) => change(+e.target.value)}>
+          {[5, 10, 15, 30, 45, 60, 90, 120, 180].map((x) => (
+            <option key={x} value={x}>
+              {x} {t("minutes", "நிமிடங்கள்")}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  function birthSelect(k: keyof Birth, label: string, list: string[]) {
+    const offset = k === "bird" || k === "secondBird" ? -1 : 0;
+    return (
+      <label>
+        {label}
+        <select
+          value={f[k] ?? offset}
+          onChange={(e) => patch({ [k]: Number(e.target.value) })}
+        >
+          <option value={offset}>
+            {offset === -1
+              ? t("From star and phase", "நட்சத்திரம், பிறை மூலம்")
+              : "—"}
+          </option>
+          {list.map((x, i) => (
+            <option key={i} value={i + 1 + offset}>
+              {x}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
   function filters() {
     return (
       <div className="filterPanel">
@@ -469,12 +678,56 @@ export default function Page() {
             <Info size={13} />
           </button>
         </div>
+        <div className="relax">
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={!!f.relaxed}
+              onChange={(e) => patch({ relaxed: e.target.checked })}
+            />
+            {t(
+              "Include results with a few mismatches",
+              "சில விதிகள் பொருந்தாத நேரங்களையும் காட்டு",
+            )}
+          </label>
+          <small>
+            {t(
+              "Up to 20% of active checks, at most 4. Applies to Balam and selected inclusions. Event rules and exclusions still apply.",
+              "செயலில் உள்ள விதிகளில் 20% வரை, அதிகபட்சம் 4. பலன்களுக்கும் சேர்க்கைத் தேர்வுகளுக்கும் மட்டும். நிகழ்வு விதிகளும் விலக்குகளும் மாறாது.",
+            )}
+          </small>
+        </div>
         {compareDay(query.city[0], query.event, query.from) && (
           <Toggle
-            label={t("Require Drik overlap", "Drik நேரமும் பொருந்த வேண்டும்")}
+            label={t(
+              "Require Drik overlap",
+              "திருக் பஞ்சாங்க நேரமும் பொருந்த வேண்டும்",
+            )}
             on={f.reference !== false}
             change={() => patch({ reference: f.reference === false })}
           />
+        )}
+        {menu(
+          "solarDays",
+          t("Days to avoid", "தவிர்க்கும் நாட்கள்"),
+          <>
+            {solarKeys.map((k) => (
+              <label key={k} className="tick">
+                <input
+                  type="checkbox"
+                  checked={f[k] !== false}
+                  onChange={() => patch({ [k]: f[k] === false })}
+                />
+                {labels[k]}
+              </label>
+            ))}
+            <small>
+              {t(
+                "From local sunrise to the next sunrise. Checked days cannot be included as mismatches.",
+                "உள்ளூர் சூரிய உதயம் முதல் அடுத்த உதயம் வரை. தேர்ந்தெடுத்த நாட்களுக்கு விதிவிலக்கு இல்லை.",
+              )}
+            </small>
+          </>,
         )}
         {menu(
           "avoid",
@@ -508,19 +761,7 @@ export default function Page() {
                 </label>
               ))}
             </div>
-            <label>
-              {labels.min}
-              <select
-                value={f.min}
-                onChange={(e) => patch({ min: +e.target.value })}
-              >
-                {[5, 10, 15, 30, 45, 60, 90, 120, 180].map((x) => (
-                  <option key={x} value={x}>
-                    {x} {t("minutes", "நிமிடங்கள்")}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {minimumDuration(f.min, (min) => patch({ min }))}
             {field("day")}
           </>,
         )}
@@ -528,6 +769,36 @@ export default function Page() {
           "rules",
           t("Panchangam", "பஞ்சாங்கம்"),
           <>
+            <label className="yogaMode">
+              {t("Nama Yoga mode", "நாமயோக முறை")}
+              <select
+                value={f.classicalYoga ? "classical" : "strict"}
+                onChange={(e) =>
+                  patch({ classicalYoga: e.target.value === "classical" })
+                }
+              >
+                <option value="strict">{yogaMode({}, ta)}</option>
+                <option value="classical">
+                  {yogaMode({ classicalYoga: true }, ta)}
+                </option>
+              </select>
+              <small>
+                {!f.subha
+                  ? t(
+                      "Ratings only. Turn on Subha to filter.",
+                      "நிறங்கள் மட்டும். வடிகட்ட சுப முகூர்த்தத்தை இயக்கவும்.",
+                    )
+                  : f.classicalYoga
+                    ? t(
+                        "Seven yogas become eligible after their opening period.",
+                        "ஏழு யோகங்களில் தொடக்க விலக்கு முடிந்தபின் அனுமதி.",
+                      )
+                    : t(
+                        "Nine yogas are excluded throughout.",
+                        "ஒன்பது யோகங்களுக்கும் முழு நேர விலக்கு.",
+                      )}
+              </small>
+            </label>
             {[
               "star",
               "tithi",
@@ -552,16 +823,37 @@ export default function Page() {
           "you",
           t("Personal details", "தனிப்பட்ட விவரம்"),
           <>
+            <p>
+              {t(
+                "Search sends birth inputs to this local planner for calculation. Popup-only edits stay on this device.",
+                "தேடலுக்கான பிறப்பு விவரங்கள் உள்ளூர் சேவையகத்துக்கு அனுப்பப்படும். சாளரத்தில் மட்டும் செய்த மாற்றங்கள் சாதனத்திலேயே இருக்கும்.",
+              )}
+            </p>
+            <strong>{t("Primary participant", "முதன்மை நபர்")}</strong>
             {birth}
-            {query.event === 2 &&
-              stars("second", t("Partner’s star", "துணை நட்சத்திரம்"))}
-            {f.birth > 0 && (
-              <Toggle
-                label={labels.personal}
-                on={f.personal}
-                change={() => patch({ personal: !f.personal })}
-              />
+            {birthSelect(
+              "lagna",
+              t("Birth Lagna · optional", "ஜென்ம லக்னம் · விருப்பம்"),
+              n.rasi,
             )}
+            {birthSelect("bird", t("Birth bird", "பிறப்பு பட்சி"), n.bird)}
+            {f.birth ||
+            f.rasi ||
+            (f.requireSupport !== false && (f.second || f.secondRasi)) ? (
+              <p>
+                {t("Automatically checked", "தானாகச் சரிபார்க்கப்படும்")} ·{" "}
+                {[
+                  f.birth ? labels.personal : "",
+                  f.second && f.requireSupport !== false ? labels.second : "",
+                  f.secondRasi && f.requireSupport !== false
+                    ? labels.partnerChandra
+                    : "",
+                  f.rasi ? labels.chandra : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
             {f.birth > 0 && query.event === 2 && !f.second && (
               <p>{t("Only your star is checked.", "உங்கள் நட்சத்திரம் மட்டும்.")}</p>
             )}
@@ -572,8 +864,6 @@ export default function Page() {
                 onChange={(e) =>
                   patch({
                     rasi: +e.target.value,
-                    chandra: false,
-                    ashtama: false,
                   })
                 }
               >
@@ -585,13 +875,125 @@ export default function Page() {
                 ))}
               </select>
             </label>
-            {f.rasi > 0 && (
+            <small>
+              {t(
+                "Birth Lagna is for reference. Balam uses the birth star and Moon sign.",
+                "ஜென்ம லக்னம் குறிப்புக்கு மட்டும். பலன்களுக்கு ஜென்ம நட்சத்திரமும் ராசியும் பயன்படும்.",
+              )}
+            </small>
+            <div className="supportFields">
+              <button
+                type="button"
+                className="profileAction"
+                aria-expanded={
+                  supportOpen ?? (hasSupport(f) || query.event === 2)
+                }
+                onClick={() =>
+                  setSupportOpen(
+                    !(supportOpen ?? (hasSupport(f) || query.event === 2)),
+                  )
+                }
+              >
+                {(supportOpen ?? (hasSupport(f) || query.event === 2))
+                  ? "− "
+                  : "+ "}
+                {t("Supporting participant", "துணை நபர்")}
+              </button>
+              {(supportOpen ?? (hasSupport(f) || query.event === 2)) && (
+                <>
+                  {stars("second", t("Partner’s star", "துணை நட்சத்திரம்"))}
+                  {padaPicker(true)}
+                  {birthSelect(
+                    "secondRasi",
+                    t("Partner’s Rasi", "துணையின் ராசி"),
+                    n.rasi,
+                  )}
+                  {birthSelect(
+                    "secondLagna",
+                    t("Partner’s Lagna", "துணையின் லக்னம்"),
+                    n.rasi,
+                  )}
+                  {birthSelect(
+                    "secondHalf",
+                    t("Partner’s Paksha", "துணையின் பிறை"),
+                    n.phase,
+                  )}
+                  {birthSelect(
+                    "secondBird",
+                    t("Partner’s bird", "துணையின் பட்சி"),
+                    n.bird,
+                  )}
+                  {hasSupport(f) && (
+                    <>
+                      <Toggle
+                        label={t(
+                          "Require supporting Balam",
+                          "துணையின் பலன்களும் அவசியம்",
+                        )}
+                        on={f.requireSupport !== false}
+                        change={() =>
+                          patch({ requireSupport: f.requireSupport === false })
+                        }
+                      />
+                      <small>
+                        {t(
+                          "Off compares Balam only. Both 22nd star and 88th Pada exclusions still apply. One person cannot cancel the other’s exclusions.",
+                          "அணைத்தால் துணையின் பலன்கள் ஒப்பீட்டுக்கு மட்டும். இருவருக்கும் 22வது நட்சத்திரம், 88வது பாத விலக்குகள் தொடரும்.",
+                        )}
+                      </small>
+                      {birdFor(supporting(f)) >= 0 && (
+                        <Toggle
+                          label={t(
+                            "Require supporting bird ruling or eating",
+                            "துணையின் பட்சி அரசு அல்லது ஊண் அவசியம்",
+                          )}
+                          on={!!f.supportPak}
+                          change={() => patch({ supportPak: !f.supportPak })}
+                        />
+                      )}
+                      <button
+                        className="profileAction"
+                        onClick={() => patch(switchRoles(birthInputs(f)))}
+                      >
+                        {t("Switch roles", "பொறுப்புகளை மாற்று")}
+                      </button>
+                      <button
+                        className="profileAction"
+                        onClick={() =>
+                          patch({
+                            second: 0,
+                            secondPada: 0,
+                            secondRasi: 0,
+                            secondLagna: 0,
+                            secondBird: -1,
+                            secondHalf: 0,
+                            supportPak: false,
+                            requireSupport: true,
+                          })
+                        }
+                      >
+                        {t("Clear supporting details", "துணை விவரங்களை நீக்கு")}
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+            <Toggle
+              label={t("Balam exceptions", "பலன் விதிவிலக்குகள்")}
+              on={f.balamExceptions !== false}
+              change={() =>
+                patch({ balamExceptions: f.balamExceptions === false })
+              }
+            />
+            <small>
+              {t(
+                "Use Tara rounds and transit Padas, plus waxing Moon houses 2, 5 and 9.",
+                "தாரா சுற்று, அன்றைய பாதம் மற்றும் வளர்பிறையில் 2, 5, 9 ஆம் இடங்கள்.",
+              )}
+            </small>
+            {!!(f.rasi || f.secondRasi) && (
               <>
-                <Toggle
-                  label={labels.chandra}
-                  on={f.chandra}
-                  change={() => patch({ chandra: !f.chandra })}
-                />
                 <Toggle
                   label={t("Avoid Chandrashtamam", "சந்திராஷ்டமம் தவிர்")}
                   on={f.ashtama}
@@ -600,6 +1002,32 @@ export default function Page() {
               </>
             )}
             {field("pak")}
+            <button
+              className="profileAction"
+              onClick={() => {
+                const data = birthInputs(f);
+                try {
+                  localStorage.setItem(birthKey, JSON.stringify(data));
+                  remember(data);
+                  setProfileMessage(
+                    t("Saved on this device", "இந்தச் சாதனத்தில் சேமிக்கப்பட்டது"),
+                  );
+                } catch {
+                  setProfileMessage(t("Unable to save", "சேமிக்க முடியவில்லை"));
+                }
+              }}
+            >
+              {t("Save profiles on this device", "இந்தச் சாதனத்தில் சேமி")}
+            </button>
+            {remembered && (
+              <button
+                className="profileAction"
+                onClick={() => storePreview(true)}
+              >
+                {t("Forget saved profiles", "சேமித்த விவரங்களை நீக்கு")}
+              </button>
+            )}
+            <small role="status">{profileMessage}</small>
           </>,
         )}
         <button className="method" onClick={() => M("info")}>
@@ -611,13 +1039,7 @@ export default function Page() {
     );
   }
   function storePreview(clear = false) {
-    const data = clear
-      ? birthInputs(defaults)
-      : {
-          ...preview,
-          second:
-            detail?.event === 2 ? preview.second : remembered?.second || 0,
-        };
+    const data = clear ? birthInputs(defaults) : preview;
     try {
       if (clear) localStorage.removeItem(birthKey);
       else localStorage.setItem(birthKey, JSON.stringify(data));
@@ -626,18 +1048,19 @@ export default function Page() {
       return;
     }
     remember(clear ? null : data);
-    const next = { ...f, ...data, second: query.event === 2 ? data.second : 0 };
-    if (!next.birth) next.personal = false;
-    if (!next.rasi) next.ashtama = next.chandra = false;
+    const next = { ...f, ...data };
+    if (!next.rasi && !next.secondRasi) next.ashtama = false;
     if (birdFor(next) < 0 && next.selected.pak?.length)
       next.selected = { ...next.selected, pak: [] };
     patch(next);
     setPreview(clear ? data : preview);
     setChoice(clear ? "idle" : "saved");
   }
-  function windowDetails(row: Match, w: WindowTime) {
+  function windowDetails(match: Match, w: WindowTime) {
+    // Reasons, festival links and labels use the same occasion as the server ratings.
+    const row = { ...match, event: match.ratingEvent ?? match.event };
     const settings = { ...row.settings, ...preview };
-    const rate = eventRatings(r, row);
+
     const toneText = {
       preferred: t("Event favourite", "நிகழ்வுக்குச் சிறப்பு"),
       good: t("Generally favourable", "பொதுவாகச் சாதகம்"),
@@ -653,14 +1076,22 @@ export default function Page() {
       list: string[],
       placeholder = "—",
     ) {
-      const offset = key === "bird" ? -1 : 0;
+      const offset = key === "bird" || key === "secondBird" ? -1 : 0;
       return (
         <label className="birthField">
           {label}
           <select
             value={preview[key]}
             onChange={(e) => {
-              setPreview({ ...preview, [key]: Number(e.target.value) });
+              setPreview({
+                ...preview,
+                [key]: Number(e.target.value),
+                ...(key === "birth"
+                  ? { pada: 0 }
+                  : key === "second"
+                    ? { secondPada: 0 }
+                    : {}),
+              });
               setChoice("ask");
             }}
           >
@@ -675,6 +1106,8 @@ export default function Page() {
       );
     }
     const bird = birdFor(settings);
+    const partnerSettings = supporting(settings),
+      partnerBird = birdFor(partnerSettings);
     const yes = t("Yes", "ஆம்"),
       no = t("No", "இல்லை");
     const rating = (good: boolean) =>
@@ -690,7 +1123,12 @@ export default function Page() {
             " (" +
             result.position +
             ") · " +
-            rating(result.good)
+            rating(result.good) +
+            t(" · Count ", " · எண்ணிக்கை ") +
+            result.count +
+            (result.exception
+              ? t(" · Tara exception", " · தாரா விதிவிலக்கு")
+              : "")
         : t("Enter birth Nakshatra", "ஜென்ம நட்சத்திரத்தை உள்ளிடவும்");
     }
     // Only include states overlapping the whole-minute interval printed in the summary.
@@ -703,12 +1141,47 @@ export default function Page() {
         return {
           s,
           v,
-          p: personalValues(s, settings),
-          tones: rate(s, v),
+          p: personalValues(s, settings, r),
+          support: personalValues(s, partnerSettings, r),
+          partnerPak: values(s, partnerSettings, r).pak,
+          tones: w.ratings?.[s[0]] || ({} as Record<string, Tone>),
           yogams: special({ ...row.day, spans: [s] }, r),
         };
       });
     type Part = (typeof spans)[number];
+    function strictLines(partner = false) {
+      const star = partner ? preview.second : preview.birth,
+        key = partner ? "secondPada" : "pada";
+      if (!star) return null;
+      const a = targets(r, star, preview[key]);
+      return (
+        <>
+          {field(key, padaLabel(partner), ["1", "2", "3", "4"], unknown)}
+          {line(
+            labels[partner ? "partner22" : "vainasikha"],
+            ({ s }) =>
+              option("star", s[2]) +
+              " · " +
+              t("Avoid ", "தவிர் ") +
+              option("star", a.star),
+            ({ s }) => assess(s[2] !== a.star),
+            "vainasikha",
+          )}
+          {line(
+            labels[partner ? "partner88" : "pada88"],
+            ({ s }) =>
+              option("star", s[2]) +
+              " (" +
+              s[12] +
+              ") · " +
+              t("Avoid ", "தவிர் ") +
+              quarterList(a.quarters, n.star),
+            ({ s }) => assess(!a.quarters.includes((s[2] - 1) * 4 + s[12] - 1)),
+            "pada88",
+          )}
+        </>
+      );
+    }
     function line(
       label: string,
       read: (part: Part) => string,
@@ -776,7 +1249,12 @@ export default function Page() {
             "இந்த நிறம் ஏன்? விதியையும் ஆதாரங்களையும் காண மதிப்பைத் தொடவும். விருப்ப விதிகளும் இதில் அடங்கும்.",
           )}
         </p>
-        <h4>{t("Personal checks", "தனிப்பட்ட பலன்கள்")}</h4>
+        <h4>{t("Primary participant", "முதன்மை நபர்")}</h4>
+        {field(
+          "lagna",
+          t("Birth Lagna · reference", "ஜென்ம லக்னம் · குறிப்பு"),
+          n.rasi,
+        )}
         <div className="birthGrid">
           {field(
             "bird",
@@ -786,6 +1264,14 @@ export default function Page() {
           )}
           {field("half", t("Birth Paksha", "பிறந்த பிறை"), n.phase)}
         </div>
+        {bird >= 0 && !settings.selected.pak?.length && (
+          <small>
+            {t(
+              "Primary bird is advisory. Select activities in Pancha Pakshi to filter times.",
+              "முதன்மை நபரின் பட்சி குறிப்புக்கு மட்டும். நேரங்களை வடிகட்ட பஞ்சபட்சியில் தொழில்களைத் தேர்வு செய்யவும்.",
+            )}
+          </small>
+        )}
         {bird < 0 && (
           <p>
             {t(
@@ -810,22 +1296,12 @@ export default function Page() {
           );
         })}
         {field("birth", t("Birth Nakshatra", "ஜென்ம நட்சத்திரம்"), n.star)}
+        {strictLines()}
         {line(
           labels.personal,
           ({ p }) => taraText(p.tara),
           ({ p }) => assess(p.tara?.good),
           "tara",
-        )}
-        {row.event === 2 && (
-          <>
-            {field("second", t("Partner’s star", "துணை நட்சத்திரம்"), n.star)}
-            {line(
-              t("Partner’s Tara Balam", "துணையின் தாராபலம்"),
-              ({ p }) => taraText(p.partner),
-              ({ p }) => assess(p.partner?.good),
-              "tara",
-            )}
-          </>
         )}
         {field("rasi", t("Birth Rasi", "ஜென்ம ராசி"), n.rasi)}
         {line(
@@ -839,7 +1315,13 @@ export default function Page() {
           ({ p }) =>
             p.chandra === null
               ? needRasi
-              : t("House ", "இடம் ") + p.house + " · " + rating(p.chandra),
+              : t("House ", "இடம் ") +
+                p.house +
+                " · " +
+                rating(p.chandra) +
+                (p.exception
+                  ? t(" · Waxing exception", " · வளர்பிறை விதிவிலக்கு")
+                  : ""),
           ({ p }) => assess(p.chandra),
           "moon",
         )}
@@ -849,13 +1331,111 @@ export default function Page() {
           ({ p }) => assess(p.house === null ? null : p.house !== 8),
           "eighth",
         )}
+        <button
+          className="profileAction"
+          aria-expanded={showSupport}
+          onClick={() => setShowSupport(!showSupport)}
+        >
+          {showSupport ? "− " : "+ "}
+          {t("Supporting participant", "துணை நபர்")}
+        </button>
+        {showSupport && (
+          <>
+            <p>
+              {settings.requireSupport === false
+                ? t(
+                    "Supporting Balam is advisory.",
+                    "துணையின் பலன்கள் ஒப்பீட்டுக்கு மட்டும்.",
+                  )
+                : t(
+                    "Both participants’ Balam applies when saved.",
+                    "சேமித்தால் இருவரின் பலன்களும் பொருந்த வேண்டும்.",
+                  )}
+            </p>
+            <div className="birthGrid">
+              {field("second", t("Partner’s star", "துணை நட்சத்திரம்"), n.star)}
+              {field("secondRasi", t("Partner’s Rasi", "துணையின் ராசி"), n.rasi)}
+              {field(
+                "secondLagna",
+                t("Partner’s Lagna · reference", "துணையின் லக்னம் · குறிப்பு"),
+                n.rasi,
+              )}
+              {field(
+                "secondHalf",
+                t("Partner’s Paksha", "துணையின் பிறை"),
+                n.phase,
+              )}
+              {field(
+                "secondBird",
+                t("Partner’s bird", "துணையின் பட்சி"),
+                n.bird,
+                t("From star and phase", "நட்சத்திரம், பிறை மூலம்"),
+              )}
+            </div>
+            {strictLines(true)}
+            {line(
+              labels.second,
+              ({ p }) => taraText(p.partner),
+              ({ p }) => assess(p.partner?.good),
+              "tara",
+            )}
+            {line(
+              labels.partnerChandra,
+              ({ support: p }) =>
+                p.chandra === null
+                  ? needRasi
+                  : t("House ", "இடம் ") +
+                    p.house +
+                    " · " +
+                    rating(p.chandra) +
+                    (p.exception
+                      ? t(" · Waxing exception", " · வளர்பிறை விதிவிலக்கு")
+                      : ""),
+              ({ support: p }) => assess(p.chandra),
+              "moon",
+            )}
+            {line(
+              labels.partnerAshtama,
+              ({ support: p }) =>
+                p.house === null ? needRasi : p.house === 8 ? yes : no,
+              ({ support: p }) =>
+                assess(p.house === null ? null : p.house !== 8),
+              "eighth",
+            )}
+            {partnerBird >= 0 && (
+              <small>
+                {settings.supportPak
+                  ? t(
+                      "Supporting bird must be ruling or eating.",
+                      "துணையின் பட்சி அரசு அல்லது ஊண் அவசியம்.",
+                    )
+                  : t(
+                      "Supporting bird is advisory.",
+                      "துணையின் பட்சி குறிப்புக்கு மட்டும்.",
+                    )}
+              </small>
+            )}
+            {partnerBird >= 0 &&
+              line(
+                labels.supportPak + " · " + n.bird[partnerBird],
+                ({ partnerPak }) => option("pak", partnerPak),
+                ({ partnerPak }) =>
+                  partnerPak < 2
+                    ? "good"
+                    : partnerPak === 2
+                      ? "neutral"
+                      : "bad",
+                "pak",
+              )}
+          </>
+        )}
         <div className="birthChoice" aria-live="polite">
           {choice === "ask" && (
             <>
               <p>
                 {t(
-                  "Save these birth details in this browser for future searches? Your current filters stay optional.",
-                  "இந்த உலாவியில் பிறப்பு விவரங்களைச் சேமித்து தேடலிலும் பயன்படுத்தவா? வடிகட்டிகள் விருப்பத்திற்குரியவை.",
+                  "Save these birth details in this browser for future searches? Birth star and Rasi automatically apply Tara and Chandra Balam.",
+                  "இந்த உலாவியில் பிறப்பு விவரங்களைச் சேமித்து தேடலிலும் பயன்படுத்தவா? தாராபலமும் சந்திர பலமும் தானாகச் சரிபார்க்கப்படும்.",
                 )}
               </p>
               <Button onClick={() => storePreview()}>
@@ -869,8 +1449,8 @@ export default function Page() {
           {choice === "saved" && (
             <p>
               {t(
-                "Saved in this browser and applied to search. Reopen a result to see updated times.",
-                "சேமித்து தேடலில் பயன்படுத்தப்பட்டது. புதிய நேரங்களுக்கு தேடல் முடிவை மீண்டும் திறக்கவும்.",
+                "Saved in this browser and applied to search.",
+                "சேமித்து தேடலில் பயன்படுத்தப்பட்டது.",
               )}
             </p>
           )}
@@ -932,12 +1512,36 @@ export default function Page() {
           line(
             labels[k],
             ({ s, v }) => {
+              if (k === "yoga") return yogaLabel(s, r, ta, option(k, v[k]));
+              if (
+                k === "tithi" &&
+                row.event === 5 &&
+                r.policy.vehicle.conditionalTithi.includes(v.tithi)
+              )
+                return (
+                  option(k, v.tithi) +
+                  t(" · Conditional", " · நிபந்தனைக்குட்பட்டது")
+                );
               if (k === "tithi" && v.tithi === 15)
                 return v.phase === 1
                   ? t("Full moon", "பௌர்ணமி")
                   : t("New moon", "அமாவாசை");
               return option(k, v[k]) + (k === "star" ? " (" + s[12] + ")" : "");
             },
+            k,
+          ),
+        )}
+        {solarKeys.map((k) =>
+          line(
+            labels[k],
+            ({ s, tones }) =>
+              solarLabel(row.day, s[0], n.month) +
+              " · " +
+              (tones[k]
+                ? tones[k] === "bad"
+                  ? yes
+                  : no
+                : t("Recheck date", "மீண்டும் தேடவும்")),
             k,
           ),
         )}
@@ -983,18 +1587,25 @@ export default function Page() {
               <i />
               {option("month", mo)}
             </span>
-            {modal === "saved" &&
-              row.ruleVersion !== ruleVersion(row.event) && (
-                <small>
-                  {t(
-                    "Earlier rules · search again to verify",
-                    "பழைய விதிகள் · மீண்டும் தேடவும்",
-                  )}
-                </small>
-              )}
+            {row.times.some((w) => w.mismatches?.length) && (
+              <small className="mismatch">
+                {t("Includes mismatches", "வேறுபாடுகள் உண்டு")}
+              </small>
+            )}
+            {modal === "saved" && row.ruleVersion !== r.policy.version && (
+              <small>
+                {t(
+                  "Earlier rules · search again to verify",
+                  "பழைய விதிகள் · மீண்டும் தேடவும்",
+                )}
+              </small>
+            )}
             {modal === "saved" && (
               <small>
-                {row.city} · {title(row.event)}
+                {cityName(row.city, ta)} · {title(row.event)}
+                {row.ratingEvent && row.ratingEvent !== row.event
+                  ? " · " + title(row.ratingEvent)
+                  : ""}
               </small>
             )}
           </span>
@@ -1022,7 +1633,11 @@ export default function Page() {
         <button className="timeRow" onClick={() => view(row)}>
           <span className="times">
             {row.times.slice(0, 3).map((w) => (
-              <span key={w.start}>
+              <span
+                key={w.start}
+                className={w.mismatches?.length ? "mismatch" : ""}
+              >
+                {w.mismatches?.length ? "⚠ " : null}
                 <Clock3 size={15} />
                 {spanText(w, row.zone)}
               </span>
@@ -1102,7 +1717,12 @@ export default function Page() {
               t("Date range", "தேதிகள்"),
               short(draft.from, draft.to),
             ],
-            [MapPin, "place", t("Location", "இடம்"), draft.city[0]],
+            [
+              MapPin,
+              "place",
+              t("Location", "இடம்"),
+              cityName(draft.city[0], ta),
+            ],
             [
               Flower2,
               "event",
@@ -1132,7 +1752,6 @@ export default function Page() {
                   omit: {},
                   prefer: {},
                   quarter: pendingEvent && draft.event === 1,
-                  second: draft.event === 2 ? remembered?.second || 0 : 0,
                 });
                 auto(false);
                 setPending(false);
@@ -1173,7 +1792,8 @@ export default function Page() {
                   )}
                 </h2>
                 <p>
-                  {query.city[0]} · {short(query.from, query.to)} ·{" "}
+                  {cityName(query.city[0], ta)} · {short(query.from, query.to)}{" "}
+                  ·{" "}
                   {mode === 1 || mode === 3
                     ? title(0)
                     : query.reason || title(query.event)}
@@ -1233,12 +1853,12 @@ export default function Page() {
                   <p>
                     {mode === 1
                       ? t(
-                          "General rules use your hours, minimum duration and excluded periods. Personal filters stay in My search.",
-                          "பொது விதிகள், நேர வரம்பு, குறைந்தபட்ச நேரம் மற்றும் விலக்குகள் மட்டும்.",
+                          "General rules use your hours, minimum duration and excluded periods. Birth checks remain active.",
+                          "பொது விதிகள், நேர வரம்பு, விலக்குகள் மற்றும் பிறப்புப் பலன்கள் பொருந்தும்.",
                         )
                       : mode === 2
                         ? t(
-                            "Uses mandatory event rules and recommended months where available. Personal filters stay in My search.",
+                            "Uses mandatory event rules and recommended months where available. Birth checks remain active.",
                             "நிகழ்வின் நட்சத்திரம், மாதம் மற்றும் திருமணப் பாத விதிகள் பொருந்தும்.",
                           )
                         : t(
@@ -1272,8 +1892,8 @@ export default function Page() {
               !error && (
                 <p className="vehiclePolicy">
                   {t(
-                    "Vehicle purchases require an eligible star and Tithi, Monday, Wednesday, Thursday or Friday, favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai.",
-                    "வாகனம் வாங்க ஏற்ற நட்சத்திரமும் திதியும் அவசியம். திங்கள், புதன், வியாழன், வெள்ளி மட்டும். நல்ல கௌரியும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரையும் அவசியம்.",
+                    "Vehicle purchases require an eligible star and Tithi, Monday, Wednesday, Thursday or Friday, favourable Gowri and Mercury, Jupiter, Venus or waxing Moon Horai. Dwadashi requires every active rule to pass, even when mismatches are enabled.",
+                    "வாகனம் வாங்க ஏற்ற நட்சத்திரமும் திதியும் அவசியம். திங்கள், புதன், வியாழன், வெள்ளி மட்டும். நல்ல கௌரியும் புதன், குரு, சுக்கிரன் அல்லது வளர்பிறை சந்திர ஓரையும் அவசியம். துவாதசிக்கு அனைத்து விதிகளும் பொருந்த வேண்டும். சில பொருத்தமின்மைகளை அனுமதித்தாலும் இவ்விதி மாறாது.",
                   )}
                 </p>
               )}
@@ -1281,12 +1901,22 @@ export default function Page() {
               <p className="refStatus">
                 {compareDay(query.city[0], query.event, query.from)
                   ? f.reference !== false
-                    ? t("Tamil rules + Drik overlap", "தமிழ் விதிகள் + Drik நேரம்")
-                    : t("Drik overlap off", "Drik ஒப்பீடு மட்டும்")
+                    ? t(
+                        "Tamil rules + Drik overlap",
+                        "தமிழ் விதிகள் + திருக் பஞ்சாங்க நேரம்",
+                      )
+                    : t("Drik overlap off", "திருக் பஞ்சாங்க ஒப்பீடு மட்டும்")
                   : t(
                       "Local rules only · No verified Drik event calendar for this city",
-                      "உள்ளூர் விதிகள் மட்டும் · இந்நகரத்திற்கான Drik நிகழ்வு நாட்காட்டி உறுதிசெய்யப்படவில்லை",
+                      "உள்ளூர் விதிகள் மட்டும் · இந்நகரத்திற்கான திருக் பஞ்சாங்க நிகழ்வு நாட்காட்டி உறுதிசெய்யப்படவில்லை",
                     )}
+              </p>
+            )}
+            {current?.data && f.relaxed && (
+              <p className="refStatus">
+                {t("Mismatch limit", "அனுமதிக்கப்படும் வேறுபாடுகள்")} ·{" "}
+                {current.data.limit} / {current.data.checks}{" "}
+                {t("active criteria", "செயலில் உள்ள விதிகள்")}
               </p>
             )}
             {missing > 0 && !busy && (
@@ -1374,7 +2004,7 @@ export default function Page() {
                 <p>
                   {t("Review these filters", "வடிகட்டிகளை மாற்றவும்")} ·{" "}
                   {Object.keys(failures)
-                    .map((k) => labels[k])
+                    .map((k) => labels[k] || k)
                     .join(", ")}
                 </p>
                 <Button
@@ -1408,12 +2038,12 @@ export default function Page() {
             {t("Calculation notes & sources", "கணக்கீட்டு விவரங்கள்")}
           </button>
           <span>
-            {t("Local times", "உள்ளூர் நேரம்")} · {query.city[3]}
+            {t("Local times", "உள்ளூர் நேரம்")} · {zoneName(query.city[3], ta)}
           </span>
         </footer>
       </main>
       {modal === "inspect" && (
-        <Popup title={t("Check a date", "தேதி விவரம்")} close={close}>
+        <Popup ta={ta} title={t("Check a date", "தேதி விவரம்")} close={close}>
           <Inspector
             ta={ta}
             initial={checkDate}
@@ -1429,7 +2059,7 @@ export default function Page() {
         </Popup>
       )}
       {modal === "filters" && (
-        <Popup title={t("Refine dates", "வடிகட்டிகள்")} close={all}>
+        <Popup ta={ta} title={t("Refine dates", "வடிகட்டிகள்")} close={all}>
           {filters()}
           <Button className="wide" onClick={all}>
             {t("Show dates", "நாட்கள்")} ({rows.length})
@@ -1438,6 +2068,7 @@ export default function Page() {
       )}
       {modal === "range" && (
         <Popup
+          ta={ta}
           title={t("Select date range", "தேதிகளைத் தேர்ந்தெடுக்கவும்")}
           close={close}
         >
@@ -1466,14 +2097,14 @@ export default function Page() {
           </div>
           <div className="calTitle">
             <button
-              aria-label="Previous month"
+              aria-label={t("Previous month", "முந்தைய மாதம்")}
               disabled={!month}
               onClick={() => monthSet(month - 1)}
             >
               <ChevronLeft />
             </button>
             <select
-              aria-label="Month"
+              aria-label={t("Month", "மாதம்")}
               value={month}
               onChange={(e) => monthSet(+e.target.value)}
             >
@@ -1484,7 +2115,7 @@ export default function Page() {
               ))}
             </select>
             <button
-              aria-label="Next month"
+              aria-label={t("Next month", "அடுத்த மாதம்")}
               disabled={month === 11}
               onClick={() => monthSet(month + 1)}
             >
@@ -1551,18 +2182,20 @@ export default function Page() {
       )}
       {modal === "place" && (
         <Popup
+          ta={ta}
           title={t("Event location · Tamil Nadu", "நிகழ்விடம் · தமிழ்நாடு")}
           close={close}
         >
           <input
             type="search"
+            aria-label={t("Search cities", "நகரம் தேடு")}
             placeholder={t("Search cities", "நகரம் தேடு")}
             value={search}
             onChange={(e) => U(e.target.value)}
           />
           <div className="locList">
             {cities
-              .filter((a) => a[0].toLowerCase().includes(search.toLowerCase()))
+              .filter((a) => matchesCity(a[0], search))
               .map((city) => (
                 <button
                   className="pick"
@@ -1572,7 +2205,7 @@ export default function Page() {
                     close();
                   }}
                 >
-                  {city[0]}
+                  {cityName(city[0], ta)}
                   {city[0] === draft.city[0] && <Check size={17} />}
                 </button>
               ))}
@@ -1580,7 +2213,11 @@ export default function Page() {
         </Popup>
       )}
       {(modal === "event" || modal === "compareEvent") && (
-        <Popup title={t("Choose an occasion", "நிகழ்வு தேர்வு")} close={close}>
+        <Popup
+          ta={ta}
+          title={t("Choose an occasion", "நிகழ்வு தேர்வு")}
+          close={close}
+        >
           <div className="occasions">
             {r?.events
               .filter((e: any) => modal !== "compareEvent" || e.id !== 0)
@@ -1640,7 +2277,6 @@ export default function Page() {
                   omit: {},
                   prefer: {},
                   quarter: false,
-                  second: temp.event === 2 ? remembered?.second || 0 : 0,
                 });
                 setPending(false);
                 auto(false);
@@ -1658,7 +2294,11 @@ export default function Page() {
         </Popup>
       )}
       {modal === "options" && (
-        <Popup title={labels[key]} close={() => M(mobile ? "filters" : "")}>
+        <Popup
+          ta={ta}
+          title={labels[key]}
+          close={() => M(mobile ? "filters" : "")}
+        >
           {key === "rasi" && (
             <p>
               {t(
@@ -1745,7 +2385,11 @@ export default function Page() {
               <div className="chips">
                 <button
                   onClick={() => {
-                    P(rec[key]);
+                    P(
+                      key === "tithi" && query.event === 5
+                        ? [...rec[key], ...r.policy.vehicle.conditionalTithi]
+                        : rec[key],
+                    );
                     O(false);
                   }}
                 >
@@ -1844,6 +2488,14 @@ export default function Page() {
                     <Star size={13} fill="#f4bb62" color="#aa6916" />
                   )}
                   {a}
+                  {key === "yoga" &&
+                    f.classicalYoga &&
+                    opening(value, r, ta) &&
+                    " · " + opening(value, r, ta) + t(" excluded", " விலக்கு")}
+                  {key === "tithi" &&
+                    query.event === 5 &&
+                    r.policy.vehicle.conditionalTithi.includes(value) &&
+                    t(" · Conditional", " · நிபந்தனைக்குட்பட்டது")}
                 </button>
               );
             })}
@@ -1861,7 +2513,7 @@ export default function Page() {
                       month: "months",
                       kar: "B",
                       hora: "horaTamil",
-                      yoga: "D",
+                      yoga: f.classicalYoga ? "classicalYoga" : "Y",
                       tamil: "A",
                       gow: "gowri",
                     } as Record<string, string>
@@ -1891,7 +2543,7 @@ export default function Page() {
         </Popup>
       )}
       {modal === "saved" && (
-        <Popup title={t("Saved dates", "சேமித்த நாட்கள்")} close={close}>
+        <Popup ta={ta} title={t("Saved dates", "சேமித்த நாட்கள்")} close={close}>
           <p>{t("Saved on this device.", "இந்த சாதனத்தில் சேமிக்கப்பட்டது.")}</p>
           {!visibleSaved.length ? (
             <div className="empty">
@@ -1908,6 +2560,7 @@ export default function Page() {
       )}
       {modal === "info" && (
         <Popup
+          ta={ta}
           title={t("Calculation method", "கணித முறை")}
           close={() => M(mobile ? "filters" : "")}
         >
@@ -1945,6 +2598,8 @@ export default function Page() {
                 {rec.day.map((i) => n.day[i]).join(", ") || "—"}
                 <br />
                 {labels.tithi} ·{" "}
+                {query.event === 5 &&
+                  t("Dwadashi (conditional), ", "துவாதசி (நிபந்தனைக்குட்பட்டது), ")}
                 {rec.tithi.map((i) => option("tithi", i)).join(", ") ||
                   t("Avoid Rikta and new moon", "ரிக்தை, அமாவாசை தவிர்க்கவும்")}
               </p>
@@ -1956,7 +2611,7 @@ export default function Page() {
               </p>
               <p>
                 {t(
-                  "Horai, Gowri and Tamil Yoga are checked separately. Event-specific uses the recommended months without personal filters. Select preferred Lagna or Karana separately to narrow the results.",
+                  "Horai, Gowri and Tamil Yoga are checked separately. Event-specific uses the recommended months with your birth details. Select preferred Lagna or Karana separately to narrow the results.",
                   "ஓரை, கௌரி, தமிழ் யோகம் தனித்தனியே கணக்கிடப்படும். நிகழ்வுக்கான கட்டாய விதிகளுடன் பரிந்துரைத்த மாதங்களும் பொருந்தும். விருப்ப லக்னம், கரணத்தைத் தனியே தேர்ந்தெடுக்கலாம்.",
                 )}
               </p>
@@ -1998,13 +2653,27 @@ export default function Page() {
       )}
       {modal === "details" && detail && r && (
         <Popup
+          ta={ta}
           title={when(detail.day.date, { dateStyle: "full" })}
           close={close}
         >
           <p>
-            {detail.city} · {detail.zone} · {title(detail.event)} ·{" "}
-            {methodName(detail.settings.method)}
+            {cityName(detail.city, ta)} · {zoneName(detail.zone, ta)} ·{" "}
+            {title(detail.event)} · {methodName(detail.settings.method)}
           </p>
+          {!!detail.ratingEvent && detail.ratingEvent !== detail.event && (
+            <p className="ratingContext">
+              <b>
+                {t("Colours for ", "நிறங்களுக்கான நிகழ்வு · ")}
+                {title(detail.ratingEvent)}
+              </b>
+              {" · "}
+              {t(
+                "Times follow General rules. Some may fail event checks.",
+                "நேரங்கள் பொது விதிகளின்படி தேர்ந்தெடுக்கப்பட்டவை. சில நேரங்கள் நிகழ்வுக்குப் பொருந்தாமல் இருக்கலாம்.",
+              )}
+            </p>
+          )}
           {days.includes(detail.day) && (
             <button
               className="whyDate"
@@ -2043,8 +2712,8 @@ export default function Page() {
               {delta(detail.day, detail.zone)} {t("min", "நிமி")}
               <br />
               {t("Day / night", "பகல் / இரவு")} ·{" "}
-              {duration(detail.day.set - detail.day.rise)} /{" "}
-              {duration(detail.day.next - detail.day.set)}
+              {duration(detail.day.set - detail.day.rise, ta)} /{" "}
+              {duration(detail.day.next - detail.day.set, ta)}
             </p>
           )}
           {detail.times.some((x) => x.start < detail.day.rise) && (
@@ -2057,7 +2726,7 @@ export default function Page() {
           )}
           <div className="explain">
             <b>
-              {detail.ruleVersion === ruleVersion(detail.event)
+              {detail.ruleVersion === r.policy.version
                 ? t("Why this date matches", "தேர்வுக்கான காரணம்")
                 : t(
                     "Saved under earlier rules. Search again before using this time.",
@@ -2067,7 +2736,7 @@ export default function Page() {
             <p>
               {[
                 (detail.settings.subha || detail.event === VEHICLE) &&
-                detail.ruleVersion === ruleVersion(detail.event)
+                detail.ruleVersion === r.policy.version
                   ? t("Favourable Horai and Gowri", "நல்ல ஓரை மற்றும் கௌரி")
                   : "",
                 detail.event > 0 && detail.event < 13
@@ -2076,38 +2745,101 @@ export default function Page() {
                 detail.settings.subha
                   ? t("Subha Muhurtham", "சுப முகூர்த்தம்")
                   : "",
+                detail.settings.subha
+                  ? labels.yoga + " · " + yogaMode(detail.settings, ta)
+                  : "",
+                ...solarKeys
+                  .filter((k) => detail.settings[k] === true)
+                  .map((k) => labels[k] + t(" excluded", " விலக்கு")),
                 ...Object.entries(detail.settings.selected)
                   .filter(([k, a]) => a.length && !detail.settings.prefer?.[k])
                   .map(
                     ([k, a]) =>
                       labels[k] + (detail.settings.omit[k] ? " (−)" : ""),
                   ),
-                detail.settings.personal ? labels.personal : "",
-                detail.settings.chandra ? labels.chandra : "",
+                detail.settings.birth ? labels.personal : "",
+                detail.settings.second &&
+                detail.settings.requireSupport !== false
+                  ? labels.second
+                  : "",
+                detail.settings.rasi ? labels.chandra : "",
+                detail.settings.secondRasi &&
+                detail.settings.requireSupport !== false
+                  ? labels.partnerChandra
+                  : "",
+                detail.settings.supportPak ? labels.supportPak : "",
                 detail.settings.ashtama
                   ? t("Chandrashtamam excluded", "சந்திராஷ்டமம் விலக்கு")
                   : "",
-                detail.settings.min + " " + t("min minimum", "நிமிடங்கள்"),
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            <div className="detailMinimum">
+              {minimumDuration(detail.settings.min, changeMinimum)}
+              <small>
+                {savedDetail
+                  ? t(
+                      "Uses current birth details when changed. The saved date stays unchanged.",
+                      "மாற்றினால் தற்போதைய பிறப்பு விவரங்கள் பயன்படுத்தப்படும். சேமித்த தேதி மாறாது.",
+                    )
+                  : t(
+                      "Updates all search results.",
+                      "அனைத்துத் தேடல் முடிவுகளும் புதுப்பிக்கப்படும்.",
+                    )}
+              </small>
+            </div>
           </div>
-          <ReferencePanel
-            city={detail.city}
-            event={detail.event}
-            date={detail.day.date}
-            row={detail}
-            ta={ta}
-          />
+          {!detailBusy && !detailError && (
+            <ReferencePanel
+              city={detail.city}
+              event={detail.event}
+              date={detail.day.date}
+              row={detail}
+              ta={ta}
+            />
+          )}
           <h3>{t("Matching times", "பொருந்தும் நேரங்கள்")}</h3>
+          <div role="status" className="durationStatus">
+            {detailBusy
+              ? t("Updating times…", "நேரங்கள் புதுப்பிக்கப்படுகின்றன…")
+              : detailError
+                ? t(
+                    "Unable to update times. Try another duration.",
+                    "நேரங்களைப் புதுப்பிக்க முடியவில்லை. வேறு கால அளவைத் தேர்ந்தெடுக்கவும்.",
+                  )
+                : !detail.times.length
+                  ? t(
+                      "No times match this minimum. Choose a shorter duration.",
+                      "இந்தக் குறைந்தபட்ச நேரத்திற்குப் பொருத்தம் இல்லை. குறைவான நேரத்தைத் தேர்ந்தெடுக்கவும்.",
+                    )
+                  : null}
+          </div>
           {detail.times.map((w) => (
             <details key={w.start}>
               <summary>
                 {spanText(w, detail.zone)} ·{" "}
                 {Math.floor(w.end / 60) - Math.ceil(w.start / 60)}{" "}
                 {t("min", "நிமி")}
+                {w.mismatches?.length ? (
+                  <span className="mismatch">
+                    {t("With mismatches", "வேறுபாடுகள் உண்டு")}
+                  </span>
+                ) : null}
               </summary>
+              {w.mismatches?.length ? (
+                <p className="mismatch">
+                  {t("Allowed mismatches", "அனுமதித்த வேறுபாடுகள்")} ·{" "}
+                  {w.mismatches.length}/{w.checks} ·{" "}
+                  {w.mismatches
+                    .map((k) =>
+                      k === "second"
+                        ? t("Partner’s Tara Balam", "துணையின் தாராபலம்")
+                        : labels[k.replace(/^filter-/, "")],
+                    )
+                    .join(", ")}
+                </p>
+              ) : null}
               {windowDetails(detail, w)}
             </details>
           ))}
@@ -2140,7 +2872,11 @@ export default function Page() {
               "✓ விலக்கப்பட்டது. உதயம் முதல் அடுத்த உதயம் வரை.",
             )}
           </p>
-          <Button className="wide" onClick={() => save(detail)}>
+          <Button
+            className="wide"
+            disabled={!detail.times.length || detailBusy || detailError}
+            onClick={() => save(detail)}
+          >
             <Bookmark size={18} />
             {saved.some((x) => id(x) === id(detail))
               ? t("Remove from saved", "நீக்கு")
@@ -2154,8 +2890,9 @@ export default function Page() {
 function iso(m: number, d: number) {
   return new Date(Date.UTC(2027, m, d)).toISOString().slice(0, 10);
 }
-function duration(seconds: number) {
+function duration(seconds: number, ta: boolean) {
   const mins = Math.round(seconds / 60);
+  if (ta) return Math.floor(mins / 60) + " மணி " + (mins % 60) + " நிமி";
   return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
 }
 function delta(d: Day, z: string) {

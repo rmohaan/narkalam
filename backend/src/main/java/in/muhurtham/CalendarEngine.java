@@ -6,14 +6,73 @@ import java.time.*;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 
+record SolarDate(int month, int number) {
+  // The file starts on 31 December. Margazhi 1 precedes the ephemeris.
+  static List<Day> annotate(List<Day> days) {
+    var result = new ArrayList<Day>(days.size());
+    var start = LocalDate.of(2026, 12, 16);
+    SolarDate previous = null;
+    for (Day d : days) {
+      if (d.spans().isEmpty()) {
+        result.add(d);
+        continue;
+      }
+      // The sign immediately before local sunset determines the Tamil date.
+      int month = (int) d
+        .spans()
+        .stream()
+        .filter(s -> s[0] < d.set() && d.set() <= s[1])
+        .findFirst()
+        .orElseThrow()[6];
+      var date = LocalDate.parse(d.date());
+      if (previous != null && previous.month() != month) start = date;
+      var current = new SolarDate(
+        month,
+        Math.toIntExact(date.toEpochDay() - start.toEpochDay() + 1)
+      );
+      result.add(
+        new Day(
+          d.date(),
+          d.previous(),
+          d.rise(),
+          d.set(),
+          d.next(),
+          d.spans(),
+          current,
+          previous
+        )
+      );
+      previous = current;
+    }
+    return List.copyOf(result);
+  }
+}
+
 record Day(
   String date,
   long previous,
   long rise,
   long set,
   long next,
-  List<long[]> spans
-) {}
+  List<long[]> spans,
+  SolarDate solar,
+  SolarDate priorSolar
+) {
+  Day(
+    String date,
+    long previous,
+    long rise,
+    long set,
+    long next,
+    List<long[]> spans
+  ) {
+    this(date, previous, rise, set, next, spans, null, null);
+  }
+
+  SolarDate solarAt(long t) {
+    return t < rise ? priorSolar : solar;
+  }
+}
 
 record Place(
   String id,
@@ -22,7 +81,11 @@ record Place(
   double longitude,
   String zone,
   List<Day> days
-) {}
+) {
+  Place {
+    days = SolarDate.annotate(days);
+  }
+}
 
 record Almanac(
   int schema,
@@ -37,6 +100,7 @@ final class CalendarEngine {
 
   private final Almanac data;
   private final JsonNode rules;
+  final NavigableMap<Long, Integer> yogaStarts = new TreeMap<>();
   private final NavigableSet<Long> boundaries = new TreeSet<>();
   private final NavigableMap<Long, Long> voids = new TreeMap<>();
   private final double lat, lon;
@@ -73,10 +137,13 @@ final class CalendarEngine {
           else b = mid;
         }
         boundaries.add(b);
+        if (k == 2) yogaStarts.put(b, index(b, 2) + 1);
         if (k == 0) {
           if (last != null) {
             addVarjyam(last, b, rules.get("varj").get(before).asInt());
-            for (var offset : rules.path("extraVarjyam").path(String.valueOf(before + 1)))
+            for (var offset : rules
+              .path("extraVarjyam")
+              .path(String.valueOf(before + 1)))
               addVarjyam(last, b, offset.asInt());
           }
           last = b;
@@ -183,7 +250,7 @@ final class CalendarEngine {
   // Printed starts: 06:00, 08:25, 10:49, 13:13, 15:37. Repeat after 18:00.
   static int pakshiSlot(int minute) {
     int elapsed = (minute + 1080) % 1440;
-    return elapsed / 720 * 5 + max(0, elapsed % 720 - 1) / 144;
+    return (elapsed / 720) * 5 + max(0, (elapsed % 720) - 1) / 144;
   }
 
   Day day(LocalDate d) {
